@@ -7,9 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
-import { Select } from "@/components/ui/Select";
 import { UserCheck, Plus, Search, Mail, Pencil } from "lucide-react";
-import { CustomerInput } from "@/lib/validation/master_data";
 
 interface CustomerItem {
   id: string;
@@ -32,22 +30,18 @@ interface CustomerClientPageProps {
   initialTotal: number;
 }
 
-const CURRENCY_OPTIONS = [
-  { value: "PKR", label: "PKR - Pakistani Rupee (Rs)" },
-  { value: "USD", label: "USD - US Dollar ($)" },
-  { value: "EUR", label: "EUR - Euro (€)" },
-  { value: "GBP", label: "GBP - British Pound (£)" },
-  { value: "AED", label: "AED - UAE Dirham" },
-  { value: "SAR", label: "SAR - Saudi Riyal" },
-  { value: "CAD", label: "CAD - Canadian Dollar" },
-  { value: "AUD", label: "AUD - Australian Dollar" },
-  { value: "CNY", label: "CNY - Chinese Yuan" },
-];
-
-const STATUS_OPTIONS = [
-  { value: "ACTIVE", label: "Active" },
-  { value: "INACTIVE", label: "Inactive" },
-];
+function CustomerFields({ customer }: { customer?: CustomerItem }) {
+  return (
+    <>
+      <Input label="Name *" name="displayName" required minLength={2} autoComplete="name"
+        defaultValue={customer?.displayName ?? ""} />
+      <Input label="Contact Number" name="phone" type="tel" autoComplete="tel"
+        defaultValue={customer?.phone ?? ""} />
+      <Input label="City" name="billingCity" autoComplete="address-level2"
+        defaultValue={customer?.billingCity ?? ""} />
+    </>
+  );
+}
 
 export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps) {
   const [customers, setCustomers] = React.useState<CustomerItem[]>(initialCustomers);
@@ -60,31 +54,6 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
   const [editingCustomer, setEditingCustomer] = React.useState<CustomerItem | null>(null);
   const [editErrorMsg, setEditErrorMsg] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-
-  const [formData, setFormData] = React.useState<Partial<CustomerInput>>({
-    displayName: "",
-    legalName: "",
-    contactPerson: "",
-    email: "",
-    phone: "",
-    billingCity: "",
-    billingCountry: "Pakistan",
-    currency: "PKR",
-    notes: "",
-  });
-
-  const [editFormData, setEditFormData] = React.useState<Partial<CustomerInput>>({
-    displayName: "",
-    legalName: "",
-    contactPerson: "",
-    email: "",
-    phone: "",
-    billingCity: "",
-    billingCountry: "Pakistan",
-    currency: "PKR",
-    notes: "",
-    status: "ACTIVE",
-  });
 
   const fetchCustomers = async (query?: string) => {
     try {
@@ -101,12 +70,12 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
     }
   };
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     fetchCustomers(search);
   };
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const handleCreateSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     setIsSubmitting(true);
@@ -114,7 +83,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
       const res = await fetch("/api/customers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...Object.fromEntries(new FormData(e.currentTarget)), billingCountry: "Pakistan", currency: "PKR" }),
       });
 
       const data = await res.json();
@@ -123,17 +92,6 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
       }
 
       setIsDialogOpen(false);
-      setFormData({
-        displayName: "",
-        legalName: "",
-        contactPerson: "",
-        email: "",
-        phone: "",
-        billingCity: "",
-        billingCountry: "Pakistan",
-        currency: "PKR",
-        notes: "",
-      });
       fetchCustomers(search);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Error creating customer");
@@ -145,22 +103,10 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
   const handleOpenEdit = (customer: CustomerItem) => {
     setEditingCustomer(customer);
     setEditErrorMsg(null);
-    setEditFormData({
-      displayName: customer.displayName,
-      legalName: customer.legalName || "",
-      contactPerson: customer.contactPerson || "",
-      email: customer.email || "",
-      phone: customer.phone || "",
-      billingCity: customer.billingCity || "",
-      billingCountry: customer.billingCountry || "Pakistan",
-      currency: customer.currency || "PKR",
-      notes: customer.notes || "",
-      status: customer.status,
-    });
     setIsEditDialogOpen(true);
   };
 
-  const handleEditSubmit = async (e: React.FormEvent) => {
+  const handleEditSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingCustomer) return;
     setEditErrorMsg(null);
@@ -170,7 +116,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
       const res = await fetch(`/api/customers/${editingCustomer.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editFormData),
+        body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
       });
 
       const data = await res.json();
@@ -262,6 +208,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col text-xs text-slate-300">
+                        {c.phone && <span>{c.phone}</span>}
                         {c.contactPerson && <span>{c.contactPerson}</span>}
                         {c.email && (
                           <span className="flex items-center gap-1 text-[11px] text-slate-400">
@@ -302,7 +249,6 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
         isOpen={isDialogOpen}
         onClose={() => setIsDialogOpen(false)}
         title="Add New Customer"
-        description="Create a master customer record for your business."
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
           {errorMsg && (
@@ -310,78 +256,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
               {errorMsg}
             </div>
           )}
-          <div>
-            <label className="block font-medium text-slate-200 mb-1">Display Name *</label>
-            <Input
-              required
-              value={formData.displayName}
-              onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-              placeholder="e.g. Acme Corp"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Legal Name</label>
-              <Input
-                value={formData.legalName}
-                onChange={(e) => setFormData({ ...formData, legalName: e.target.value })}
-                placeholder="Acme Corp LLC"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Contact Person</label>
-              <Input
-                value={formData.contactPerson}
-                onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                placeholder="John Smith"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Email</label>
-              <Input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="billing@acme.com"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Phone</label>
-              <Input
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="+92 300 1234567"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">City</label>
-              <Input
-                value={formData.billingCity}
-                onChange={(e) => setFormData({ ...formData, billingCity: e.target.value })}
-                placeholder="Peshawar"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Country</label>
-              <Input
-                value={formData.billingCountry}
-                onChange={(e) => setFormData({ ...formData, billingCountry: e.target.value })}
-                placeholder="Pakistan"
-              />
-            </div>
-          </div>
-          <div>
-            <Select
-              label="Billing Currency"
-              options={CURRENCY_OPTIONS}
-              value={formData.currency}
-              onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-            />
-          </div>
+          <CustomerFields />
           <div className="flex justify-end gap-2 mt-4">
             <Button type="button" variant="ghost" onClick={() => setIsDialogOpen(false)}>
               Cancel
@@ -398,7 +273,6 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
         isOpen={isEditDialogOpen}
         onClose={() => setIsEditDialogOpen(false)}
         title={`Edit Customer: ${editingCustomer?.customerNumber || ""}`}
-        description="Update customer master details, location, and billing currency."
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 text-xs">
           {editErrorMsg && (
@@ -406,88 +280,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
               {editErrorMsg}
             </div>
           )}
-          <div>
-            <label className="block font-medium text-slate-200 mb-1">Display Name *</label>
-            <Input
-              required
-              value={editFormData.displayName || ""}
-              onChange={(e) => setEditFormData({ ...editFormData, displayName: e.target.value })}
-              placeholder="e.g. Acme Corp"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Legal Name</label>
-              <Input
-                value={editFormData.legalName || ""}
-                onChange={(e) => setEditFormData({ ...editFormData, legalName: e.target.value })}
-                placeholder="Acme Corp LLC"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Contact Person</label>
-              <Input
-                value={editFormData.contactPerson || ""}
-                onChange={(e) => setEditFormData({ ...editFormData, contactPerson: e.target.value })}
-                placeholder="John Smith"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Email</label>
-              <Input
-                type="email"
-                value={editFormData.email || ""}
-                onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
-                placeholder="billing@acme.com"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Phone</label>
-              <Input
-                value={editFormData.phone || ""}
-                onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
-                placeholder="+92 300 1234567"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">City</label>
-              <Input
-                value={editFormData.billingCity || ""}
-                onChange={(e) => setEditFormData({ ...editFormData, billingCity: e.target.value })}
-                placeholder="Peshawar"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Country</label>
-              <Input
-                value={editFormData.billingCountry || ""}
-                onChange={(e) => setEditFormData({ ...editFormData, billingCountry: e.target.value })}
-                placeholder="Pakistan"
-              />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Select
-                label="Billing Currency"
-                options={CURRENCY_OPTIONS}
-                value={editFormData.currency || "PKR"}
-                onChange={(e) => setEditFormData({ ...editFormData, currency: e.target.value })}
-              />
-            </div>
-            <div>
-              <Select
-                label="Account Status"
-                options={STATUS_OPTIONS}
-                value={editFormData.status || "ACTIVE"}
-                onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value as "ACTIVE" | "INACTIVE" })}
-              />
-            </div>
-          </div>
+          <CustomerFields customer={editingCustomer ?? undefined} />
           <div className="flex justify-end gap-2 mt-4">
             <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)}>
               Cancel
