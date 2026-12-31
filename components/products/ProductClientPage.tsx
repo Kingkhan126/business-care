@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Tabs, TabList, TabTrigger, TabContent } from "@/components/ui/Tabs";
 import { Dialog } from "@/components/ui/Dialog";
-import { Package, Plus, Tag } from "lucide-react";
-import { ProductInput, ServiceInput } from "@/lib/validation/master_data";
+import { Package, Pencil, Plus, Tag } from "lucide-react";
+
 
 interface ProductItem {
   id: string;
@@ -38,102 +38,65 @@ interface ServiceItem {
 }
 
 interface ProductClientPageProps {
+  canEdit: boolean;
   initialProducts: ProductItem[];
   initialServices: ServiceItem[];
 }
 
-export function ProductClientPage({ initialProducts, initialServices }: ProductClientPageProps) {
+export function ProductClientPage({ canEdit, initialProducts, initialServices }: ProductClientPageProps) {
   const [products, setProducts] = React.useState<ProductItem[]>(initialProducts);
   const [services, setServices] = React.useState<ServiceItem[]>(initialServices);
-  const [isProductDialogOpen, setIsProductDialogOpen] = React.useState(false);
-  const [isServiceDialogOpen, setIsServiceDialogOpen] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [editor, setEditor] = React.useState<
+    { kind: "products"; item?: ProductItem } | { kind: "services"; item?: ServiceItem } | null
+  >(null);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [notice, setNotice] = React.useState("");
+  const product = editor?.kind === "products";
+  const item = editor?.item;
+  const label = product ? "Physical Product" : "Service Item";
 
-  const [productForm, setProductForm] = React.useState<Partial<ProductInput>>({
-    sku: "",
-    name: "",
-    description: "",
-    costPrice: 0,
-    sellingPrice: 0,
-    trackInventory: true,
-    allowNegativeStock: false,
-    currency: "PKR",
-  });
+  function closeEditor() {
+    if (saving) return;
+    setEditor(null);
+    setError("");
+  }
 
-  const [serviceForm, setServiceForm] = React.useState<Partial<ServiceInput>>({
-    code: "",
-    name: "",
-    description: "",
-    costPrice: 0,
-    sellingPrice: 0,
-    currency: "PKR",
-  });
-
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch("/api/products");
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(data.items || []);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
-  const fetchServices = async () => {
-    try {
-      const res = await fetch("/api/services");
-      if (res.ok) {
-        const data = await res.json();
-        setServices(data.items || []);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setErrorMsg(null);
+    if (!editor || saving) return;
+    const form = new FormData(e.currentTarget);
+    const fields = {
+      [product ? "sku" : "code"]: String(form.get("identifier")).trim(),
+      name: String(form.get("name")).trim(),
+      costPrice: Number(form.get("costPrice")),
+      sellingPrice: Number(form.get("sellingPrice")),
+    };
+    setSaving(true);
+    setError("");
+    setNotice("");
     try {
-      const res = await fetch("/api/products", {
-        method: "POST",
+      const path = "/api/" + editor.kind + (item ? "/" + encodeURIComponent(item.id) : "");
+      const response = await fetch(path, {
+        method: item ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(productForm),
+        body: JSON.stringify(item ? fields : { ...fields, currency: "PKR", description: "" }),
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to create product");
-
-      setIsProductDialogOpen(false);
-      setProductForm({ sku: "", name: "", description: "", costPrice: 0, sellingPrice: 0, trackInventory: true, currency: "PKR" });
-      fetchProducts();
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Error creating product");
+      const saved = await response.json();
+      if (!response.ok) throw new Error(saved.details?.[0]?.message || saved.error || "Could not save changes.");
+      // Keep related category and unit data that the update response omits.
+      const merge = <T extends { id: string }>(rows: T[]): T[] =>
+        item ? rows.map(row => row.id === item.id ? { ...row, ...saved } : row) : [saved, ...rows];
+      if (product) setProducts(merge);
+      else setServices(merge);
+      setNotice(saved.name + (item ? " updated." : " added."));
+      setEditor(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save changes.");
+    } finally {
+      setSaving(false);
     }
-  };
-
-  const handleCreateService = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    try {
-      const res = await fetch("/api/services", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(serviceForm),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to create service");
-
-      setIsServiceDialogOpen(false);
-      setServiceForm({ code: "", name: "", description: "", costPrice: 0, sellingPrice: 0, currency: "PKR" });
-      fetchServices();
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Error creating service");
-    }
-  };
+  }
 
   return (
     <div className="space-y-6">
@@ -147,15 +110,16 @@ export function ProductClientPage({ initialProducts, initialServices }: ProductC
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => setIsServiceDialogOpen(true)} variant="secondary" className="text-xs font-semibold">
+          <Button onClick={() => setEditor({ kind: "services" })} variant="secondary" className="text-xs font-semibold">
             <Plus className="h-4 w-4" /> Add Service
           </Button>
-          <Button onClick={() => setIsProductDialogOpen(true)} className="text-xs font-semibold">
+          <Button onClick={() => setEditor({ kind: "products" })} className="text-xs font-semibold">
             <Plus className="h-4 w-4" /> Add Physical Product
           </Button>
         </div>
       </div>
 
+      {notice && !editor && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
       <Tabs defaultValue="products">
         <TabList className="bg-slate-800/80 border border-slate-700/60 p-1 rounded-lg">
           <TabTrigger value="products" className="text-xs text-slate-300">
@@ -189,6 +153,7 @@ export function ProductClientPage({ initialProducts, initialServices }: ProductC
                       <TableHead>Selling Price</TableHead>
                       <TableHead>Track Inventory</TableHead>
                       <TableHead>Status</TableHead>
+                      {canEdit && <TableHead>Actions</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -215,6 +180,14 @@ export function ProductClientPage({ initialProducts, initialServices }: ProductC
                             {p.status}
                           </Badge>
                         </TableCell>
+                        {canEdit && (
+                          <TableCell>
+                            <Button size="sm" variant="outline" className="gap-1.5 text-white"
+                              aria-label={"Edit " + p.name} onClick={() => setEditor({ kind: "products", item: p })}>
+                              <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Edit
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -246,6 +219,7 @@ export function ProductClientPage({ initialProducts, initialServices }: ProductC
                       <TableHead>Cost Price</TableHead>
                       <TableHead>Selling Rate</TableHead>
                       <TableHead>Status</TableHead>
+                      {canEdit && <TableHead>Actions</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -262,6 +236,14 @@ export function ProductClientPage({ initialProducts, initialServices }: ProductC
                             {s.status}
                           </Badge>
                         </TableCell>
+                        {canEdit && (
+                          <TableCell>
+                            <Button size="sm" variant="outline" className="gap-1.5 text-white"
+                              aria-label={"Edit " + s.name} onClick={() => setEditor({ kind: "services", item: s })}>
+                              <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Edit
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -272,77 +254,28 @@ export function ProductClientPage({ initialProducts, initialServices }: ProductC
         </TabContent>
       </Tabs>
 
-      {/* Add Product Modal */}
-      <Dialog
-        isOpen={isProductDialogOpen}
-        onClose={() => setIsProductDialogOpen(false)}
-        title="Add Physical Product"
-        description="Create a physical item with optional inventory tracking."
-      >
-        <form onSubmit={handleCreateProduct} className="space-y-4 text-xs">
-          {errorMsg && <div className="p-3 text-red-600 bg-red-50 rounded border border-red-200">{errorMsg}</div>}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">SKU *</label>
-              <Input required value={productForm.sku} onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })} placeholder="PROD-001" />
+      {editor && (
+        <Dialog isOpen onClose={closeEditor} title={(item ? "Edit " : "Add ") + label}>
+          <form onSubmit={save} className="space-y-4">
+            {error && <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/50 p-3 text-sm text-red-200">{error}</div>}
+            <fieldset disabled={saving} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input label={product ? "SKU *" : "Service Code *"} name="identifier" required
+                defaultValue={editor.kind === "products" ? editor.item?.sku : editor.item?.code}
+                placeholder={product ? "PROD-001" : "SRV-CONSULT"} />
+              <Input label={product ? "Product Name *" : "Service Name *"} name="name" required minLength={2}
+                defaultValue={item?.name} placeholder={product ? "Wireless Mouse" : "IT Support (Hourly)"} />
+              <Input label="Cost Price (PKR)" name="costPrice" type="number" required min="0" step="0.01"
+                defaultValue={item?.costPrice ?? 0} />
+              <Input label={product ? "Selling Price (PKR)" : "Selling Rate (PKR)"} name="sellingPrice"
+                type="number" required min="0" step="0.01" defaultValue={item?.sellingPrice ?? 0} />
+            </fieldset>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" disabled={saving} onClick={closeEditor}>Cancel</Button>
+              <Button type="submit" isLoading={saving}>{item ? "Save Changes" : product ? "Save Product" : "Save Service"}</Button>
             </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Product Name *</label>
-              <Input required value={productForm.name} onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} placeholder="Wireless Mouse" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Cost Price (PKR)</label>
-              <Input type="number" step="0.01" value={productForm.costPrice} onChange={(e) => setProductForm({ ...productForm, costPrice: parseFloat(e.target.value) || 0 })} />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Selling Price (PKR)</label>
-              <Input type="number" step="0.01" value={productForm.sellingPrice} onChange={(e) => setProductForm({ ...productForm, sellingPrice: parseFloat(e.target.value) || 0 })} />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-4">
-            <Button type="button" variant="ghost" onClick={() => setIsProductDialogOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Product</Button>
-          </div>
-        </form>
-      </Dialog>
-
-      {/* Add Service Modal */}
-      <Dialog
-        isOpen={isServiceDialogOpen}
-        onClose={() => setIsServiceDialogOpen(false)}
-        title="Add Service Item"
-        description="Create a non-stock service (consulting, labor, fee)."
-      >
-        <form onSubmit={handleCreateService} className="space-y-4 text-xs">
-          {errorMsg && <div className="p-3 text-red-600 bg-red-50 rounded border border-red-200">{errorMsg}</div>}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Service Code *</label>
-              <Input required value={serviceForm.code} onChange={(e) => setServiceForm({ ...serviceForm, code: e.target.value })} placeholder="SRV-CONSULT" />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Service Name *</label>
-              <Input required value={serviceForm.name} onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })} placeholder="IT Support (Hourly)" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Cost Price (PKR)</label>
-              <Input type="number" step="0.01" value={serviceForm.costPrice} onChange={(e) => setServiceForm({ ...serviceForm, costPrice: parseFloat(e.target.value) || 0 })} />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-200 mb-1">Selling Rate (PKR)</label>
-              <Input type="number" step="0.01" value={serviceForm.sellingPrice} onChange={(e) => setServiceForm({ ...serviceForm, sellingPrice: parseFloat(e.target.value) || 0 })} />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-4">
-            <Button type="button" variant="ghost" onClick={() => setIsServiceDialogOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Service</Button>
-          </div>
-        </form>
-      </Dialog>
+          </form>
+        </Dialog>
+      )}
     </div>
   );
 }

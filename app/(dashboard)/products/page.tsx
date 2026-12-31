@@ -1,4 +1,5 @@
 import { getCurrentSessionUser } from "@/lib/auth/session";
+import { hasPermission } from "@/server/authorization/permissions";
 import { ProductService } from "@/server/services/ProductService";
 import { ServiceItemService } from "@/server/services/ServiceItemService";
 import { ProductClientPage } from "@/components/products/ProductClientPage";
@@ -21,5 +22,5 @@ export default async function ProductsPage() {
     }
   }
 
-  return <ProductClientPage initialProducts={initialProducts} initialServices={initialServices} />;
+  return <ProductClientPage canEdit={hasPermission(user, "products.update")} initialProducts={initialProducts} initialServices={initialServices} />;
 }
