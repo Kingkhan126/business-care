@@ -107,6 +107,10 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const editor = React.useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (showCreateModal) editor.current?.showModal();
+  }, [showCreateModal]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -191,7 +195,7 @@ export default function InvoicesPage() {
       const res = await fetch(editing ? `/api/invoices/${editing.id}` : "/api/invoices", {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(editing?.status === "PAID" ? { updatedAt: editing.updatedAt, notes: notes || null } : {
           customerId: selectedCustomer,
           ...(editing ? { updatedAt: editing.updatedAt } : { currency }),
           issueDate: editing?.issueDate.slice(0, 10) === issueDate ? editing.issueDate : issueDate,
@@ -257,7 +261,8 @@ export default function InvoicesPage() {
     }
   };
 
-  const canEdit = (inv: SalesInvoice) => ["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status);
+  const notesOnly = editing?.status === "PAID";
+  const locked = editing?.status === "VOID" || editing?.status === "CANCELLED";
 
   async function recordPayment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -423,8 +428,8 @@ export default function InvoicesPage() {
                           Record Payment
                         </button>
                       )}
-                      <button disabled={!canEdit(inv) || opening} onClick={() => openForm(inv)}
-                        title={canEdit(inv) ? "Edit invoice" : "This invoice is locked"}
+                      <button type="button" disabled={opening} onClick={() => openForm(inv)}
+                        title="Edit invoice"
                         className="inline-flex items-center gap-1 rounded-md bg-indigo-500/20 px-2 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/40 disabled:opacity-50">
                         <Pencil className="h-3.5 w-3.5" /> Edit
                       </button>
@@ -455,13 +460,16 @@ export default function InvoicesPage() {
 
       {/* Create Invoice Modal — glass backdrop + glass panel */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-3xl rounded-2xl glass-panel shadow-glass-lg p-6 max-h-[90vh] overflow-y-auto border border-indigo-500/10">
-            <h2 className="text-lg font-bold text-white mb-4 text-depth">{editing ? "Edit " + editing.invoiceNumber : "Create Sales Invoice"}</h2>
-            {error && <div className="mb-4 rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-400">{error}</div>}
+        <dialog ref={editor} aria-labelledby="invoice-editor-title"
+          onCancel={event => { if (submitting) event.preventDefault(); else setShowCreateModal(false); }}
+          className="m-auto w-[min(94vw,768px)] rounded-2xl bg-slate-900 text-slate-200 shadow-glass-lg p-6 max-h-[90vh] overflow-y-auto border border-indigo-500/20 backdrop:bg-black/70">
+            <h2 id="invoice-editor-title" className="text-lg font-bold text-white mb-4 text-depth">{editing ? "Edit " + editing.invoiceNumber : "Create Sales Invoice"}</h2>
 
             <form onSubmit={handleSaveInvoice} className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
+              {locked && <p>This invoice is {editing.status.toLowerCase()} and cannot be changed.</p>}
+              {notesOnly && <p>This invoice is paid in full. You can edit receipt notes. Amounts, items and payments are locked.</p>}
+              {!locked && !notesOnly && <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-400">Customer *</label>
                   <select
@@ -584,24 +592,26 @@ export default function InvoicesPage() {
                 </button>
               </div>
 
-              {editing && <label className="block text-xs text-slate-300">Notes
+              </>}
+              {editing && !locked && <label className="block text-xs text-slate-300">Notes
                 <textarea className="mt-1 w-full rounded-lg glass-input p-2" value={notes} onChange={e => setNotes(e.target.value)} />
               </label>}
-              <div className="flex justify-end gap-3 pt-4 border-t border-white/5">
+              {error && <div role="alert" className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 text-sm text-rose-300">{error}</div>}
+              <div className="flex flex-wrap justify-end gap-3 pt-4 border-t border-white/5">
                 <button
                   type="button"
                   disabled={submitting} onClick={() => setShowCreateModal(false)}
                   className="rounded-lg border border-white/10 glass-surface px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/5 transition-colors"
                 >
-                  Cancel
+                  {locked ? "Close" : "Cancel"}
                 </button>
-                <button
+                {!locked && <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-700 px-4 py-2 text-sm font-semibold text-white bevel-raised hover:from-indigo-400 hover:to-indigo-600 hover:shadow-glow-indigo disabled:opacity-50 transition-all duration-150"
                 >
                   {submitting ? "Saving..." : editing ? "Save Changes" : "Save Invoice"}
-                </button>
+                </button>}
                 {!editing && <button type="submit" value="preview" disabled={submitting}
                   className="rounded-lg border border-indigo-400/40 px-4 py-2 text-sm font-semibold text-indigo-200">
                   Save &amp; Preview
@@ -609,8 +619,7 @@ export default function InvoicesPage() {
 
               </div>
             </form>
-          </div>
-        </div>
+        </dialog>
       )}
 
       {/* Invoice Print & Save Modal */}
@@ -645,7 +654,6 @@ export default function InvoicesPage() {
       <InvoicePrintModal
         invoice={printInvoice}
         action={action}
-        editable={!!previewItem && canEdit(previewItem)}
         onEdit={() => {
           if (!previewItem) return;
           setIsPrintModalOpen(false);

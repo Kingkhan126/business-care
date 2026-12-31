@@ -12,10 +12,9 @@ interface InvoicePrintModalProps {
   onClose: () => void;
   onEdit: () => void;
   action: "print" | "save" | "preview";
-  editable: boolean;
 }
 
-export function InvoicePrintModal({ invoice, isOpen, onClose, onEdit, action, editable }: InvoicePrintModalProps) {
+export function InvoicePrintModal({ invoice, isOpen, onClose, onEdit, action }: InvoicePrintModalProps) {
   const [copied, setCopied] = React.useState(false);
 
   const [busy, setBusy] = React.useState(false);
@@ -101,8 +100,8 @@ Thank you for choosing Adcare Meds & Pharmacy!
 
           <div className="flex items-center gap-1 sm:gap-3">
             <button
-              onClick={onEdit} disabled={busy || !editable}
-              title={editable ? "Edit invoice" : "This invoice is locked"}
+              onClick={onEdit} disabled={busy}
+              title="Edit invoice"
               className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-indigo-200 bg-indigo-500/20 disabled:opacity-50"
             >
               <Pencil className="h-3.5 w-3.5" /> Edit

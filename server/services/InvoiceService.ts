@@ -176,14 +176,22 @@ export class InvoiceService {
       if (invoice.updatedAt.toISOString() !== input.updatedAt) {
         throw new ConflictError("This invoice changed. Close and reopen it before editing.");
       }
-      if (!["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(invoice.status)) {
-        throw new ValidationError("This invoice can no longer be edited.");
-      }
       const posted = await tx.accountingEvent.findFirst({
         where: { organizationId, sourceType: "SalesInvoice", sourceId: id, eventType: "INVOICE_POSTED" },
       });
       if (posted || invoice._count.creditNotes) {
         throw new ConflictError("Invoices posted to accounting or linked to credit notes are locked.");
+      }
+      if (invoice.status === "PAID" && !("lines" in input)) {
+        const updated = await tx.salesInvoice.update({ where: { id }, data: { notes: input.notes } });
+        await tx.auditLog.create({ data: {
+          organizationId, actorId: user.id, action: "invoice.notes_updated", entityType: "SalesInvoice", entityId: id,
+          metadata: { invoiceNumber: invoice.invoiceNumber },
+        } });
+        return updated;
+      }
+      if (!("lines" in input) || !["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(invoice.status)) {
+        throw new ValidationError("This invoice can no longer be edited.");
       }
       if (input.customerId !== invoice.customerId) {
         if (invoice._count.paymentAllocations || invoice.amountPaid.gt(0)) {

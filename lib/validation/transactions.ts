@@ -60,7 +60,8 @@ export type SalesInvoiceInput = z.input<typeof SalesInvoiceSchema>;
 export const InvoiceEditSchema = SalesInvoiceSchema.pick({
   customerId: true, issueDate: true, dueDate: true, notes: true, lines: true,
 }).extend({ updatedAt: z.string().datetime() }).strict();
-export type InvoiceEditInput = z.infer<typeof InvoiceEditSchema>;
+export const InvoiceNotesSchema = InvoiceEditSchema.pick({ updatedAt: true, notes: true }).required().strict();
+export type InvoiceEditInput = z.infer<typeof InvoiceEditSchema> | z.infer<typeof InvoiceNotesSchema>;
 
 // CUSTOMER PAYMENTS
 export const CustomerPaymentSchema = z.object({

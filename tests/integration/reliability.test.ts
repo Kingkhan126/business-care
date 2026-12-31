@@ -194,6 +194,16 @@ describe("PostgreSQL reliability regressions", () => {
     expect(paid.status).toBe("PAID");
     expect(Number(paid.amountPaid)).toBe(100);
     expect(Number(paid.balanceDue)).toBe(0);
+    const corrected = await InvoiceService.update(user, paid.id, {
+      updatedAt: paid.updatedAt.toISOString(), notes: "Collected in store",
+    });
+    expect(corrected.notes).toBe("Collected in store");
+    expect(corrected.status).toBe("PAID");
+    expect(Number(corrected.amountPaid)).toBe(100);
+    await expect(InvoiceService.update(user, paid.id, {
+      ...invoiceInput(), updatedAt: corrected.updatedAt.toISOString(),
+      lines: [{ ...invoiceInput().lines[0], unitPrice: 200, taxRate: 0, discount: 0, discountIsPercentage: false }],
+    })).rejects.toThrow("can no longer be edited");
   });
 
   it("serializes competing payment allocations and prevents overpayment", async () => {
