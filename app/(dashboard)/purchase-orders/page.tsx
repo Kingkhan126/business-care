@@ -1,7 +1,9 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useRecordList } from "@/lib/use-record-list";
+import { useState } from "react";
 import { Plus, Search, FileText, ArrowRight } from "lucide-react";
 
 interface Supplier {
@@ -32,16 +34,14 @@ interface PurchaseOrder {
   supplierId: string;
   orderDate: string;
   status: string;
+  currency: string;
   total: number;
   supplier: Supplier;
   _count?: { lines: number };
 }
 
 export default function PurchaseOrdersPage() {
-  const [orders, setOrders] = useState<PurchaseOrder[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const currency = useWorkspaceCurrency();
   const [search, setSearch] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -54,37 +54,9 @@ export default function PurchaseOrdersPage() {
     { description: "", quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 },
   ]);
 
-  const fetchData = React.useCallback(async () => {
-    try {
-      setLoading(true);
-      const [poRes, suppRes, prodRes] = await Promise.all([
-        fetch(`/api/purchase-orders?search=${encodeURIComponent(search)}`),
-        fetch("/api/suppliers?take=100"),
-        fetch("/api/products?take=100"),
-      ]);
-
-      if (poRes.ok) {
-        const data = await poRes.json();
-        setOrders(data.items || []);
-      }
-      if (suppRes.ok) {
-        const data = await suppRes.json();
-        setSuppliers(data.items || []);
-      }
-      if (prodRes.ok) {
-        const data = await prodRes.json();
-        setProducts(data.items || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch purchase orders:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const { items: orders, loading, failed, refresh: fetchData } = useRecordList<PurchaseOrder>("purchase-orders?search=" + encodeURIComponent(search));
+  const { items: suppliers, failed: suppliersFailed } = useRecordList<Supplier>("suppliers", showCreateModal);
+  const { items: products, failed: productsFailed } = useRecordList<Product>("products", showCreateModal);
 
   const handleAddLine = () => {
     setLines([...lines, { description: "", quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }]);
@@ -113,6 +85,7 @@ export default function PurchaseOrdersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           supplierId: selectedSupplier,
+          currency,
           orderDate,
           notes: notes || undefined,
           lines,
@@ -153,6 +126,7 @@ export default function PurchaseOrdersPage() {
 
   return (
     <div className="space-y-6">
+      {failed && <p role="alert">Could not load records. <button className="underline" onClick={fetchData}>Retry</button></p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Purchase Orders</h1>
@@ -207,7 +181,7 @@ export default function PurchaseOrdersPage() {
                   <td className="px-6 py-4 font-semibold text-indigo-600">{po.purchaseOrderNumber}</td>
                   <td className="px-6 py-4 font-medium text-slate-900">{po.supplier?.displayName}</td>
                   <td className="px-6 py-4">{new Date(po.orderDate).toLocaleDateString()}</td>
-                  <td className="px-6 py-4 font-semibold text-slate-900">${Number(po.total).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-semibold text-slate-900">{po.currency || currency} {Number(po.total).toFixed(2)}</td>
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -242,10 +216,11 @@ export default function PurchaseOrdersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Create Purchase Order</h2>
+            {(suppliersFailed || productsFailed) && <p role="alert">Some choices could not be loaded. Reopen the form to retry.</p>}
             {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</div>}
 
             <form onSubmit={handleCreatePO} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Supplier *</label>
                   <select
@@ -278,21 +253,23 @@ export default function PurchaseOrdersPage() {
                 <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Line Items</label>
                 <div className="space-y-3">
                   {lines.map((line, idx) => (
-                    <div key={idx} className="flex gap-2 items-center bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div key={idx} className="transaction-line flex gap-2 items-center bg-slate-50 p-3 rounded-lg border border-slate-200">
                       <select
+                        aria-label="Product"
+                        value={line.productId || ""}
                         onChange={(e) => handleProductSelect(idx, e.target.value)}
                         className="w-1/3 rounded-lg border border-slate-300 p-1.5 text-xs"
                       >
                         <option value="">Select Item (Optional)...</option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name} - Cost: ${Number(p.costPrice).toFixed(2)}
+                            {p.name} - Cost: {currency} {Number(p.costPrice).toFixed(2)}
                           </option>
                         ))}
                       </select>
                       <input
                         type="text"
-                        placeholder="Description *"
+                        aria-label="Description *" placeholder="Description *"
                         required
                         value={line.description}
                         onChange={(e) => {
@@ -304,7 +281,7 @@ export default function PurchaseOrdersPage() {
                       />
                       <input
                         type="number"
-                        placeholder="Qty"
+                        aria-label="Qty" placeholder="Qty"
                         required
                         min="1"
                         value={line.quantity}
@@ -317,7 +294,7 @@ export default function PurchaseOrdersPage() {
                       />
                       <input
                         type="number"
-                        placeholder="Cost"
+                        aria-label="Cost" placeholder="Cost"
                         required
                         min="0"
                         step="0.01"

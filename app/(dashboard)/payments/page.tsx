@@ -1,7 +1,9 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useRecordList } from "@/lib/use-record-list";
+import { useState } from "react";
 import { Plus, Search, CreditCard, CheckCircle } from "lucide-react";
 
 interface Customer {
@@ -14,12 +16,16 @@ interface Invoice {
   id: string;
   invoiceNumber: string;
   balanceDue: number;
+  status: string;
+  currency: string;
   total: number;
 }
 
 interface CustomerPayment {
   id: string;
   paymentNumber: string;
+  currency: string;
+  status: string;
   customerId: string;
   paymentDate: string;
   amount: number;
@@ -31,10 +37,7 @@ interface CustomerPayment {
 }
 
 export default function PaymentsPage() {
-  const [payments, setPayments] = useState<CustomerPayment[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [openInvoices, setOpenInvoices] = useState<Invoice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const currency = useWorkspaceCurrency();
   const [search, setSearch] = useState("");
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [showAllocateModal, setShowAllocateModal] = useState(false);
@@ -53,32 +56,8 @@ export default function PaymentsPage() {
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [allocationAmount, setAllocationAmount] = useState<number>(0);
 
-  const fetchData = React.useCallback(async () => {
-    try {
-      setLoading(true);
-      const [payRes, custRes] = await Promise.all([
-        fetch(`/api/customer-payments?search=${encodeURIComponent(search)}`),
-        fetch("/api/customers?take=100"),
-      ]);
-
-      if (payRes.ok) {
-        const data = await payRes.json();
-        setPayments(data.items || []);
-      }
-      if (custRes.ok) {
-        const data = await custRes.json();
-        setCustomers(data.items || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch payments:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const { items: payments, loading, failed, refresh: fetchData } = useRecordList<CustomerPayment>("customer-payments?search=" + encodeURIComponent(search));
+  const { items: customers, failed: customersFailed } = useRecordList<Customer>("customers", showRecordModal);
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +70,7 @@ export default function PaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: selectedCustomer,
+          currency,
           paymentDate,
           amount: Number(amount),
           paymentMethod,
@@ -115,26 +95,20 @@ export default function PaymentsPage() {
     }
   };
 
-  const handleOpenAllocate = async (payment: CustomerPayment) => {
+  const { items: candidates, failed: allocationFailed, loading: finding } = useRecordList<Invoice>(
+    "invoices?customerId=" + encodeURIComponent(selectedPayment?.customerId || ""),
+    showAllocateModal && !!selectedPayment,
+  );
+  const openInvoices = candidates.filter(item =>
+    ["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(item.status) &&
+    item.currency === selectedPayment?.currency && Number(item.balanceDue) > 0
+  );
+
+  const handleOpenAllocate = (payment: CustomerPayment) => {
     setSelectedPayment(payment);
     setSelectedInvoiceId("");
     setAllocationAmount(Number(payment.unallocatedAmount));
     setError(null);
-
-    // Fetch open invoices for customer
-    try {
-      const res = await fetch(`/api/invoices?customerId=${payment.customerId}&take=100`);
-      if (res.ok) {
-        const data = await res.json();
-        const unpaid = (data.items || []).filter(
-          (inv: any) => (inv.status === "ISSUED" || inv.status === "PARTIALLY_PAID") && Number(inv.balanceDue) > 0
-        );
-        setOpenInvoices(unpaid);
-      }
-    } catch (err) {
-      console.error("Failed to fetch open invoices:", err);
-    }
-
     setShowAllocateModal(true);
   };
 
@@ -171,6 +145,7 @@ export default function PaymentsPage() {
 
   return (
     <div className="space-y-6">
+      {failed && <p role="alert">Could not load records. <button className="underline" onClick={fetchData}>Retry</button></p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Customer Payments</h1>
@@ -227,10 +202,10 @@ export default function PaymentsPage() {
                   <td className="px-6 py-4 font-medium text-slate-900">{p.customer?.displayName}</td>
                   <td className="px-6 py-4">{new Date(p.paymentDate).toLocaleDateString()}</td>
                   <td className="px-6 py-4 font-mono text-xs">{p.paymentMethod}</td>
-                  <td className="px-6 py-4 font-semibold text-slate-200">PKR {Number(p.amount).toFixed(2)}</td>
-                  <td className="px-6 py-4 font-semibold text-emerald-400">PKR {Number(p.unallocatedAmount).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-semibold text-slate-200">{p.currency || currency} {Number(p.amount).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-semibold text-emerald-400">{p.currency || currency} {Number(p.unallocatedAmount).toFixed(2)}</td>
                   <td className="px-6 py-4 text-right">
-                    {Number(p.unallocatedAmount) > 0 && (
+                    {p.status !== "VOID" && Number(p.unallocatedAmount) > 0 && (
                       <button
                         onClick={() => handleOpenAllocate(p)}
                         className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
@@ -248,8 +223,9 @@ export default function PaymentsPage() {
 
       {showRecordModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Record Customer Payment</h2>
+            {(customersFailed) && <p role="alert">Some choices could not be loaded. Reopen the form to retry.</p>}
             {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</div>}
 
             <form onSubmit={handleRecordPayment} className="space-y-4">
@@ -270,7 +246,7 @@ export default function PaymentsPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Payment Date *</label>
                   <input
@@ -282,7 +258,7 @@ export default function PaymentsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Amount (PKR) *</label>
+                  <label className="block text-xs font-medium text-slate-700">Amount ({currency}) *</label>
                   <input
                     type="number"
                     required
@@ -344,10 +320,10 @@ export default function PaymentsPage() {
 
       {showAllocateModal && selectedPayment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-slate-900 mb-1">Allocate Payment #{selectedPayment.paymentNumber}</h2>
             <p className="text-xs text-slate-500 mb-4">
-              Customer: {selectedPayment.customer?.displayName} | Available: PKR {Number(selectedPayment.unallocatedAmount).toFixed(2)}
+              Customer: {selectedPayment.customer?.displayName} | Available: {selectedPayment.currency || currency} {Number(selectedPayment.unallocatedAmount).toFixed(2)}
             </p>
             {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</div>}
 
@@ -366,22 +342,22 @@ export default function PaymentsPage() {
                   }}
                   className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"
                 >
-                  <option value="">Select Open Invoice...</option>
+                  <option value="">{finding ? "Loading…" : allocationFailed ? "Could not load records. Reopen to retry." : openInvoices.length ? "Select open invoice" : "No unpaid invoices in " + selectedPayment.currency}</option>
                   {openInvoices.map((inv) => (
                     <option key={inv.id} value={inv.id}>
-                      {inv.invoiceNumber} - Balance Due: PKR {Number(inv.balanceDue).toFixed(2)}
+                      {inv.invoiceNumber} - Balance Due: {inv.currency || currency} {Number(inv.balanceDue).toFixed(2)}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Allocation Amount (PKR) *</label>
+                <label className="block text-xs font-medium text-slate-700">Allocation Amount ({selectedPayment.currency || currency}) *</label>
                 <input
                   type="number"
                   required
                   min="0.01"
-                  max={Number(selectedPayment.unallocatedAmount)}
+                  max={Math.min(Number(selectedPayment.unallocatedAmount), Number(openInvoices.find(row => row.id === selectedInvoiceId)?.balanceDue || 0))}
                   step="0.01"
                   value={allocationAmount || ""}
                   onChange={(e) => setAllocationAmount(Number(e.target.value))}

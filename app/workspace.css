@@ -923,3 +923,18 @@
     }
   }
 }
+
+@media screen and (max-width: 700px) {
+  .workspace main .transaction-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .workspace main .transaction-line > * {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+  }
+  .workspace main .transaction-line :is(select, input[type="text"], button) {
+    grid-column: 1 / -1;
+  }
+}

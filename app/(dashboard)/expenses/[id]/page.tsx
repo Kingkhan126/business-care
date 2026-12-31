@@ -113,7 +113,7 @@ export default function ExpenseDetailPage() {
 
   const [expense, setExpense] = useState<ExpenseDetail | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-  const [bankAccounts, setBankAccounts] = useState<Array<{ id: string; accountName: string }>>([]);
+  const [bankAccounts, setBankAccounts] = useState<Array<{ id: string; accountName: string; currency: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -154,7 +154,7 @@ export default function ExpenseDetailPage() {
       const res = await fetch("/api/banking/accounts?isActive=true");
       if (res.ok) {
         const json = await res.json();
-        setBankAccounts(json.data || []);
+        setBankAccounts(Array.isArray(json.data?.items) ? json.data.items : []);
       }
     } catch (e) {
       console.error("Failed to load bank accounts", e);
@@ -553,7 +553,7 @@ export default function ExpenseDetailPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-xs font-medium text-slate-500">Document Total</span>
           <div className="text-xl font-bold text-slate-900 font-mono mt-1">
-            {formatCurrency(Number(expense.total))}
+            {formatCurrency(Number(expense.total), expense.currency)}
           </div>
           <span className="text-[11px] text-slate-400 mt-0.5">Currency: {expense.currency}</span>
         </div>
@@ -618,14 +618,14 @@ export default function ExpenseDetailPage() {
                   </td>
                   <td className="py-2.5 px-3 font-sans font-medium text-slate-900">{line.description}</td>
                   <td className="py-2.5 px-3 text-right">{Number(line.quantity).toFixed(2)}</td>
-                  <td className="py-2.5 px-3 text-right">{formatCurrency(Number(line.unitPrice))}</td>
+                  <td className="py-2.5 px-3 text-right">{formatCurrency(Number(line.unitPrice), expense.currency)}</td>
                   <td className="py-2.5 px-3 text-right">{line.taxRate}%</td>
-                  <td className="py-2.5 px-3 text-right">{formatCurrency(Number(line.subtotal))}</td>
+                  <td className="py-2.5 px-3 text-right">{formatCurrency(Number(line.subtotal), expense.currency)}</td>
                   <td className="py-2.5 px-3 text-right text-slate-500">
-                    {formatCurrency(Number(line.taxAmount))}
+                    {formatCurrency(Number(line.taxAmount), expense.currency)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-semibold text-slate-900">
-                    {formatCurrency(Number(line.total))}
+                    {formatCurrency(Number(line.total), expense.currency)}
                   </td>
                 </tr>
               ))}
@@ -638,15 +638,15 @@ export default function ExpenseDetailPage() {
           <div className="w-64 space-y-1.5 text-xs">
             <div className="flex justify-between text-slate-600">
               <span>Subtotal:</span>
-              <span className="font-mono font-medium">{formatCurrency(Number(expense.subtotal))}</span>
+              <span className="font-mono font-medium">{formatCurrency(Number(expense.subtotal), expense.currency)}</span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Input Tax Recoverable:</span>
-              <span className="font-mono font-medium">{formatCurrency(Number(expense.taxTotal))}</span>
+              <span className="font-mono font-medium">{formatCurrency(Number(expense.taxTotal), expense.currency)}</span>
             </div>
             <div className="flex justify-between text-slate-900 font-bold text-sm pt-1 border-t border-slate-200">
               <span>Total Document:</span>
-              <span className="font-mono text-indigo-700">{formatCurrency(Number(expense.total))}</span>
+              <span className="font-mono text-indigo-700">{formatCurrency(Number(expense.total), expense.currency)}</span>
             </div>
           </div>
         </div>
@@ -782,9 +782,7 @@ export default function ExpenseDetailPage() {
         isOpen={showApproveModal}
         onClose={() => setShowApproveModal(false)}
         title="Approve Expense Claim"
-        description={`Are you sure you want to approve expense ${expense.expenseNumber} for ${formatCurrency(
-          Number(expense.total)
-        )}?`}
+        description={`Are you sure you want to approve expense ${expense.expenseNumber} for ${formatCurrency(Number(expense.total), expense.currency)}?`}
       >
         <div className="space-y-4 pt-2">
           <p className="text-xs text-slate-600">
@@ -846,9 +844,7 @@ export default function ExpenseDetailPage() {
         isOpen={showPostModal}
         onClose={() => setShowPostModal(false)}
         title="Post Expense to General Ledger"
-        description={`This will generate authoritative double-entry accounting entries for ${formatCurrency(
-          Number(expense.total)
-        )}.`}
+        description={`This will generate authoritative double-entry accounting entries for ${formatCurrency(Number(expense.total), expense.currency)}.`}
       >
         <div className="space-y-3 pt-2 text-xs text-slate-600">
           <p>
@@ -883,7 +879,7 @@ export default function ExpenseDetailPage() {
         isOpen={showPayModal}
         onClose={() => setShowPayModal(false)}
         title={expense.expenseType === "EMPLOYEE_CLAIM" ? "Reimburse Employee" : "Pay Expense"}
-        description={`Execute disbursement settlement of ${formatCurrency(Number(expense.total))}.`}
+        description={`Execute disbursement settlement of ${formatCurrency(Number(expense.total), expense.currency)}.`}
       >
         <div className="space-y-4 pt-2 text-xs">
           <div>
@@ -893,8 +889,8 @@ export default function ExpenseDetailPage() {
               onChange={(e) => setPayBankAccountId(e.target.value)}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600"
             >
-              <option value="">Select Bank Account...</option>
-              {bankAccounts.map((b) => (
+              <option value="">Select {expense.currency} account…</option>
+              {bankAccounts.filter(b => b.currency === expense.currency).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.accountName}
                 </option>

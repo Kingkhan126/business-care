@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useRecordList } from "@/lib/use-record-list";
+import { useState } from "react";
 import { Plus, Search, Receipt } from "lucide-react";
 import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 
@@ -46,10 +47,6 @@ export default function VendorBillsPage() {
   const currency = useWorkspaceCurrency();
   const formatAmount = (amount: number, code = currency) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency: code, currencyDisplay: "code" }).format(amount);
-  const [bills, setBills] = useState<VendorBill[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -66,37 +63,9 @@ export default function VendorBillsPage() {
     { description: "", quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 },
   ]);
 
-  const fetchData = React.useCallback(async () => {
-    try {
-      setLoading(true);
-      const [billRes, suppRes, prodRes] = await Promise.all([
-        fetch(`/api/vendor-bills?search=${encodeURIComponent(search)}`),
-        fetch("/api/suppliers?take=100"),
-        fetch("/api/products?take=100"),
-      ]);
-
-      if (billRes.ok) {
-        const data = await billRes.json();
-        setBills(data.items || []);
-      }
-      if (suppRes.ok) {
-        const data = await suppRes.json();
-        setSuppliers(data.items || []);
-      }
-      if (prodRes.ok) {
-        const data = await prodRes.json();
-        setProducts(data.items || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch vendor bills:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const { items: bills, loading, failed, refresh: fetchData } = useRecordList<VendorBill>("vendor-bills?search=" + encodeURIComponent(search));
+  const { items: suppliers, failed: suppliersFailed } = useRecordList<Supplier>("suppliers", showCreateModal);
+  const { items: products, failed: productsFailed } = useRecordList<Product>("products", showCreateModal);
 
   const handleAddLine = () => {
     setLines([...lines, { description: "", quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }]);
@@ -185,6 +154,7 @@ export default function VendorBillsPage() {
 
   return (
     <div className="space-y-6">
+      {failed && <p role="alert">Could not load records. <button className="underline" onClick={fetchData}>Retry</button></p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Vendor Bills</h1>
@@ -266,7 +236,7 @@ export default function VendorBillsPage() {
                         Mark Received
                       </button>
                     )}
-                    {(b.status === "RECEIVED" || b.status === "PARTIALLY_PAID") && (
+                    {(b.status === "RECEIVED" || b.status === "OVERDUE") && Number(b.amountPaid) === 0 && (
                       <button
                         onClick={() => handleVoidBill(b.id)}
                         className="text-xs font-semibold text-rose-600 hover:text-rose-800"
@@ -286,10 +256,11 @@ export default function VendorBillsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Create Vendor Bill</h2>
+            {(suppliersFailed || productsFailed) && <p role="alert">Some choices could not be loaded. Reopen the form to retry.</p>}
             {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</div>}
 
             <form onSubmit={handleCreateBill} className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Supplier *</label>
                   <select
@@ -343,8 +314,10 @@ export default function VendorBillsPage() {
                 <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Line Items</label>
                 <div className="space-y-3">
                   {lines.map((line, idx) => (
-                    <div key={idx} className="flex gap-2 items-center bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div key={idx} className="transaction-line flex gap-2 items-center bg-slate-50 p-3 rounded-lg border border-slate-200">
                       <select
+                        aria-label="Product"
+                        value={line.productId || ""}
                         onChange={(e) => handleProductSelect(idx, e.target.value)}
                         className="w-1/3 rounded-lg border border-slate-300 p-1.5 text-xs"
                       >
@@ -357,7 +330,7 @@ export default function VendorBillsPage() {
                       </select>
                       <input
                         type="text"
-                        placeholder="Description *"
+                        aria-label="Description *" placeholder="Description *"
                         required
                         value={line.description}
                         onChange={(e) => {
@@ -369,7 +342,7 @@ export default function VendorBillsPage() {
                       />
                       <input
                         type="number"
-                        placeholder="Qty"
+                        aria-label="Qty" placeholder="Qty"
                         required
                         min="1"
                         value={line.quantity}
@@ -382,7 +355,7 @@ export default function VendorBillsPage() {
                       />
                       <input
                         type="number"
-                        placeholder="Cost"
+                        aria-label="Cost" placeholder="Cost"
                         required
                         min="0"
                         step="0.01"

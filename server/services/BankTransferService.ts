@@ -80,6 +80,9 @@ export class BankTransferService {
     if (!toAccount) {
       throw new NotFoundError("Destination bank account not found.");
     }
+    if (fromAccount.currency !== toAccount.currency) {
+      throw new ValidationError("Transfers require accounts in the same currency.");
+    }
     if (!fromAccount.isActive) {
       throw new ValidationError(`Source account '${fromAccount.accountName}' is inactive.`);
     }

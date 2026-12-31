@@ -148,6 +148,7 @@ export class CustomerPaymentService {
         throw new NotFoundError("Sales Invoice not found");
       }
 
+      if (payment.status === "VOID") throw new ValidationError("A void payment cannot be allocated.");
       if (payment.customerId !== invoice.customerId) {
         throw new ValidationError("Payment and Invoice must belong to the same customer.");
       }
@@ -155,7 +156,7 @@ export class CustomerPaymentService {
       if (expectedUpdate && invoice.updatedAt.toISOString() !== expectedUpdate) {
         throw new ConflictError("Invoice changed. Refresh and check the balance before recording another payment.");
       }
-      if (expectedUpdate && payment.currency !== invoice.currency) {
+      if (payment.currency !== invoice.currency) {
         throw new ValidationError("Payment currency must match the invoice.");
       }
       if (!["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status)) {

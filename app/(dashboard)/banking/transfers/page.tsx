@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 
 export default function TransfersPage() {
+  const workspaceCurrency = useWorkspaceCurrency();
   const [transfers, setTransfers] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,6 +34,10 @@ export default function TransfersPage() {
     reference: "",
     memo: "",
   });
+
+  const source = accounts.find(a => a.id === form.fromBankAccountId);
+  const destination = accounts.find(a => a.id === form.toBankAccountId);
+  const currency = source?.currency || destination?.currency || workspaceCurrency;
 
   const fetchData = async () => {
     try {
@@ -198,10 +205,10 @@ export default function TransfersPage() {
                     {trf.toBankAccount?.accountName}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900">
-                    ${Number(trf.amount).toFixed(2)}
+                    {trf.fromBankAccount?.currency || workspaceCurrency} {Number(trf.amount).toFixed(2)}
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono text-slate-500">
-                    {Number(trf.feeAmount) > 0 ? `$${Number(trf.feeAmount).toFixed(2)}` : "—"}
+                    {Number(trf.feeAmount) > 0 ? `${trf.fromBankAccount?.currency || workspaceCurrency} ${Number(trf.feeAmount).toFixed(2)}` : "—"}
                   </td>
                   <td className="py-3.5 px-4">
                     {trf.journalEntry ? (
@@ -260,8 +267,8 @@ export default function TransfersPage() {
                 >
                   <option value="">-- Select Source Account --</option>
                   {accounts.map((a) => (
-                    <option key={a.id} value={a.id} disabled={a.id === form.toBankAccountId}>
-                      {a.accountName} (${Number(a.currentBalance).toFixed(2)})
+                    <option key={a.id} value={a.id} disabled={a.id === form.toBankAccountId || (destination && a.currency !== destination.currency)}>
+                      {a.accountName} ({a.currency} {Number(a.currentBalance).toFixed(2)})
                     </option>
                   ))}
                 </select>
@@ -279,8 +286,8 @@ export default function TransfersPage() {
                 >
                   <option value="">-- Select Destination Account --</option>
                   {accounts.map((a) => (
-                    <option key={a.id} value={a.id} disabled={a.id === form.fromBankAccountId}>
-                      {a.accountName} (${Number(a.currentBalance).toFixed(2)})
+                    <option key={a.id} value={a.id} disabled={a.id === form.fromBankAccountId || (source && a.currency !== source.currency)}>
+                      {a.accountName} ({a.currency} {Number(a.currentBalance).toFixed(2)})
                     </option>
                   ))}
                 </select>
@@ -289,7 +296,7 @@ export default function TransfersPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Transfer Amount ($) *
+                    Transfer Amount ({currency}) *
                   </label>
                   <input
                     type="number"
@@ -303,7 +310,7 @@ export default function TransfersPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Bank Fee ($)
+                    Bank Fee ({currency})
                   </label>
                   <input
                     type="number"
@@ -363,10 +370,10 @@ export default function TransfersPage() {
                   Atomic Transaction Execution Guarantee:
                 </div>
                 <p>
-                  &bull; From Account will decrease by ${(Number(form.amount || 0) + Number(form.feeAmount || 0)).toFixed(2)}
+                  &bull; From Account will decrease by {currency} {(Number(form.amount || 0) + Number(form.feeAmount || 0)).toFixed(2)}
                 </p>
                 <p>
-                  &bull; To Account will increase by ${Number(form.amount || 0).toFixed(2)}
+                  &bull; To Account will increase by {currency} {Number(form.amount || 0).toFixed(2)}
                 </p>
                 <p>
                   &bull; Auto-posts balanced double-entry journal if accounts are linked to General Ledger.

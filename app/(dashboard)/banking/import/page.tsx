@@ -197,7 +197,7 @@ export default function StatementImportPage() {
                   <option value="">-- Select Bank Account --</option>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.accountName} ({a.accountType}) - ${Number(a.currentBalance).toFixed(2)}
+                      {a.accountName} ({a.accountType}) - {a.currency} {Number(a.currentBalance).toFixed(2)}
                     </option>
                   ))}
                 </select>

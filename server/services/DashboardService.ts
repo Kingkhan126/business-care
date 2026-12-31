@@ -34,7 +34,7 @@ export class DashboardService {
       access.reports ? ledgerTotal("REVENUE") : null,
       access.reports ? ledgerTotal("EXPENSE") : null,
       access.invoices ? db.salesInvoice.aggregate({
-        where: { organizationId, currency, status: { in: ["ISSUED", "PARTIALLY_PAID"] } }, _sum: { balanceDue: true },
+        where: { organizationId, currency, status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } }, _sum: { balanceDue: true },
       }) : null,
       access.expenses ? db.expense.aggregate({
         where: { organizationId, currency, status: { in: ["APPROVED", "POSTED"] }, paymentType: { in: ["ON_ACCOUNT", "REIMBURSEMENT"] } },

@@ -248,12 +248,16 @@ export class VendorBillService {
         throw new NotFoundError("Vendor Bill not found");
       }
 
-      if (bill.status === "VOID" || bill.status === "PAID") {
+      if (!["DRAFT", "RECEIVED", "OVERDUE"].includes(bill.status) || bill.amountPaid.gt(0)) {
         throw new ValidationError(`Vendor Bill ${bill.billNumber} in status '${bill.status}' cannot be voided.`);
       }
 
-      // Reverse stock addition if bill was RECEIVED or PARTIALLY_PAID
-      if ((bill.status === "RECEIVED" || bill.status === "PARTIALLY_PAID") && bill.warehouseId) {
+      const posted = await tx.accountingEvent.findFirst({
+        where: { organizationId: user.activeOrganizationId!, sourceType: "VendorBill", sourceId: id, eventType: "VENDOR_BILL_POSTED" },
+      });
+      if (posted) throw new ValidationError("Reverse the accounting entry before voiding this bill.");
+
+      if (bill.status !== "DRAFT" && bill.warehouseId) {
         for (const line of bill.lines) {
           if (line.productId) {
             const product = await ProductRepository.findByIdAndOrg(line.productId, user.activeOrganizationId!);

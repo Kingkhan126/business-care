@@ -79,7 +79,7 @@ export type CustomerPaymentInput = z.input<typeof CustomerPaymentSchema>;
 
 export const CustomerPaymentAllocationSchema = z.object({
   invoiceId: z.string().min(1, "Invoice ID is required"),
-  allocatedAmount: z.number().positive("Allocation amount must be greater than zero"),
+  allocatedAmount: z.number().positive("Allocation amount must be greater than zero").multipleOf(0.01),
 });
 
 export type CustomerPaymentAllocationInput = z.input<typeof CustomerPaymentAllocationSchema>;
@@ -131,7 +131,7 @@ export type VendorBillInput = z.input<typeof VendorBillSchema>;
 export const VendorPaymentSchema = z.object({
   supplierId: z.string().min(1, "Supplier is required"),
   paymentDate: validDate,
-  amount: z.number().positive("Payment amount must be greater than zero"),
+  amount: z.number().positive("Payment amount must be greater than zero").multipleOf(0.01),
   currency: z.string().min(3).max(3).default("USD"),
   paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "CARD", "CHEQUE", "OTHER"]).default("BANK_TRANSFER"),
   reference: z.string().optional().nullable(),
@@ -142,7 +142,7 @@ export type VendorPaymentInput = z.input<typeof VendorPaymentSchema>;
 
 export const VendorPaymentAllocationSchema = z.object({
   billId: z.string().min(1, "Bill ID is required"),
-  allocatedAmount: z.number().positive("Allocation amount must be greater than zero"),
+  allocatedAmount: z.number().positive("Allocation amount must be greater than zero").multipleOf(0.01),
 });
 
 export type VendorPaymentAllocationInput = z.input<typeof VendorPaymentAllocationSchema>;

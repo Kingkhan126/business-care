@@ -36,6 +36,7 @@ interface OptionItem {
   displayName?: string;
   code?: string;
   accountName?: string;
+  currency?: string;
 }
 
 export default function CreateExpensePage() {
@@ -353,8 +354,8 @@ export default function CreateExpensePage() {
                   required
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 >
-                  <option value="">Select Account...</option>
-                  {bankAccounts.map((b) => (
+                  <option value="">Select {currency} account…</option>
+                  {bankAccounts.filter(b => b.currency === currency).map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.accountName}
                     </option>

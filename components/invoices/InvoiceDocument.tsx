@@ -8,6 +8,7 @@ import styles from "./InvoiceDocument.module.css";
 export interface InvoiceDocumentData {
   id: string;
   invoiceNumber: string;
+  currency?: string;
   issueDate: string;
   dueDate?: string;
   status: string;
@@ -78,7 +79,8 @@ export function InvoiceDocument({ invoice }: { invoice: InvoiceDocumentData }) {
   const reference = invoice.paymentReference || payments.map(({ payment }) => payment.reference).filter(Boolean).join(", ");
   const address = [invoice.customer?.billingAddressLine1, invoice.customer?.billingCity, invoice.customer?.billingCountry].filter(Boolean).join(", ") || "—";
   // Generate locally from the actual invoice; no customer details or third-party QR service.
-  const qrValue = `${invoice.invoiceNumber} | Total: PKR ${money(total)} | Due: PKR ${money(due)}`;
+  const currency = invoice.currency || "PKR";
+  const qrValue = `${invoice.invoiceNumber} | Total: ${currency} ${money(total)} | Due: ${currency} ${money(due)}`;
 
   return (
     <div id="invoice-printable-area" className={styles.document}>
@@ -130,8 +132,8 @@ export function InvoiceDocument({ invoice }: { invoice: InvoiceDocumentData }) {
             <div><dt>Sub-Total:</dt><dd>{money(subtotal)}</dd></div>
             <div><dt>Discount:</dt><dd>-{money(discount)}</dd></div>
             {Number(tax) !== 0 && <div><dt>Tax:</dt><dd>{money(tax)}</dd></div>}
-            {paid !== 0 && <><div><dt>Total (PKR):</dt><dd>{money(total)}</dd></div><div><dt>Paid:</dt><dd>{money(paid)}</dd></div></>}
-            <div className={styles.payable}><dt>NET PAYABLE:</dt><dd>PKR {money(due)}</dd></div>
+            {paid !== 0 && <><div><dt>Total ({currency}):</dt><dd>{money(total)}</dd></div><div><dt>Paid:</dt><dd>{money(paid)}</dd></div></>}
+            <div className={styles.payable}><dt>NET PAYABLE:</dt><dd>{currency} {money(due)}</dd></div>
           </dl>
         </div>
         <div className={styles.footer}>
@@ -140,7 +142,7 @@ export function InvoiceDocument({ invoice }: { invoice: InvoiceDocumentData }) {
           <p>Thank you for trusting AD Care Pharmacy!</p>
           <p>Please check medicines &amp; expiry at delivery.</p>
           <p className={styles.audit}>{invoice.status.replace(/_/g, " ")} · {formattedTime}{(invoice.cashierName || invoice.createdBy?.name) && ` · ${invoice.cashierName || invoice.createdBy?.name}`}</p>
-          <p className={styles.currency}>All amounts in PKR</p>
+          <p className={styles.currency}>All amounts in {currency}</p>
         </div>
       </div>
     </div>

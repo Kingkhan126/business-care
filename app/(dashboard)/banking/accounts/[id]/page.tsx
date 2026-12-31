@@ -345,13 +345,13 @@ export default function AccountDetailPage() {
                       )}
                     </td>
                     <td className="py-3 px-4 text-right font-mono text-emerald-600 font-medium">
-                      {amt > 0 ? `$${amt.toFixed(2)}` : "—"}
+                      {amt > 0 ? `${account?.currency} ${amt.toFixed(2)}` : "—"}
                     </td>
                     <td className="py-3 px-4 text-right font-mono text-rose-600 font-medium">
-                      {amt < 0 ? `$${Math.abs(amt).toFixed(2)}` : "—"}
+                      {amt < 0 ? `${account?.currency} ${Math.abs(amt).toFixed(2)}` : "—"}
                     </td>
                     <td className={`py-3 px-4 text-right font-mono font-bold ${amt >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                      {amt >= 0 ? `+$${amt.toFixed(2)}` : `-$${Math.abs(amt).toFixed(2)}`}
+                      {amt >= 0 ? `+${account?.currency} ${amt.toFixed(2)}` : `-${account?.currency} ${Math.abs(amt).toFixed(2)}`}
                     </td>
                   </tr>
                 );
@@ -418,7 +418,7 @@ export default function AccountDetailPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Amount ($) *
+                  Amount ({account?.currency}) *
                 </label>
                 <input
                   type="number"

@@ -1,7 +1,9 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useRecordList } from "@/lib/use-record-list";
+import { useState } from "react";
 import { Plus, Search, CreditCard } from "lucide-react";
 
 interface Supplier {
@@ -14,12 +16,16 @@ interface Bill {
   id: string;
   billNumber: string;
   balanceDue: number;
+  status: string;
+  currency: string;
   total: number;
 }
 
 interface VendorPayment {
   id: string;
   paymentNumber: string;
+  currency: string;
+  status: string;
   supplierId: string;
   paymentDate: string;
   amount: number;
@@ -31,10 +37,7 @@ interface VendorPayment {
 }
 
 export default function VendorPaymentsPage() {
-  const [payments, setPayments] = useState<VendorPayment[]>([]);
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [openBills, setOpenBills] = useState<Bill[]>([]);
-  const [loading, setLoading] = useState(true);
+  const currency = useWorkspaceCurrency();
   const [search, setSearch] = useState("");
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [showAllocateModal, setShowAllocateModal] = useState(false);
@@ -53,32 +56,8 @@ export default function VendorPaymentsPage() {
   const [selectedBillId, setSelectedBillId] = useState("");
   const [allocationAmount, setAllocationAmount] = useState<number>(0);
 
-  const fetchData = React.useCallback(async () => {
-    try {
-      setLoading(true);
-      const [payRes, suppRes] = await Promise.all([
-        fetch(`/api/vendor-payments?search=${encodeURIComponent(search)}`),
-        fetch("/api/suppliers?take=100"),
-      ]);
-
-      if (payRes.ok) {
-        const data = await payRes.json();
-        setPayments(data.items || []);
-      }
-      if (suppRes.ok) {
-        const data = await suppRes.json();
-        setSuppliers(data.items || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch vendor payments:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const { items: payments, loading, failed, refresh: fetchData } = useRecordList<VendorPayment>("vendor-payments?search=" + encodeURIComponent(search));
+  const { items: suppliers, failed: suppliersFailed } = useRecordList<Supplier>("suppliers", showRecordModal);
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +70,7 @@ export default function VendorPaymentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           supplierId: selectedSupplier,
+          currency,
           paymentDate,
           amount: Number(amount),
           paymentMethod,
@@ -115,25 +95,20 @@ export default function VendorPaymentsPage() {
     }
   };
 
-  const handleOpenAllocate = async (payment: VendorPayment) => {
+  const { items: candidates, failed: allocationFailed, loading: finding } = useRecordList<Bill>(
+    "vendor-bills?supplierId=" + encodeURIComponent(selectedPayment?.supplierId || ""),
+    showAllocateModal && !!selectedPayment,
+  );
+  const openBills = candidates.filter(item =>
+    ["RECEIVED", "PARTIALLY_PAID", "OVERDUE"].includes(item.status) &&
+    item.currency === selectedPayment?.currency && Number(item.balanceDue) > 0
+  );
+
+  const handleOpenAllocate = (payment: VendorPayment) => {
     setSelectedPayment(payment);
     setSelectedBillId("");
     setAllocationAmount(Number(payment.unallocatedAmount));
     setError(null);
-
-    try {
-      const res = await fetch(`/api/vendor-bills?supplierId=${payment.supplierId}&take=100`);
-      if (res.ok) {
-        const data = await res.json();
-        const unpaid = (data.items || []).filter(
-          (b: any) => (b.status === "RECEIVED" || b.status === "PARTIALLY_PAID") && Number(b.balanceDue) > 0
-        );
-        setOpenBills(unpaid);
-      }
-    } catch (err) {
-      console.error("Failed to fetch open bills:", err);
-    }
-
     setShowAllocateModal(true);
   };
 
@@ -170,6 +145,7 @@ export default function VendorPaymentsPage() {
 
   return (
     <div className="space-y-6">
+      {failed && <p role="alert">Could not load records. <button className="underline" onClick={fetchData}>Retry</button></p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Vendor Payments</h1>
@@ -226,10 +202,10 @@ export default function VendorPaymentsPage() {
                   <td className="px-6 py-4 font-medium text-slate-900">{p.supplier?.displayName}</td>
                   <td className="px-6 py-4">{new Date(p.paymentDate).toLocaleDateString()}</td>
                   <td className="px-6 py-4 font-mono text-xs">{p.paymentMethod}</td>
-                  <td className="px-6 py-4 font-semibold text-slate-900">${Number(p.amount).toFixed(2)}</td>
-                  <td className="px-6 py-4 font-semibold text-emerald-600">${Number(p.unallocatedAmount).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-semibold text-slate-900">{p.currency || currency} {Number(p.amount).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-semibold text-emerald-600">{p.currency || currency} {Number(p.unallocatedAmount).toFixed(2)}</td>
                   <td className="px-6 py-4 text-right">
-                    {Number(p.unallocatedAmount) > 0 && (
+                    {p.status !== "VOID" && Number(p.unallocatedAmount) > 0 && (
                       <button
                         onClick={() => handleOpenAllocate(p)}
                         className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
@@ -247,8 +223,9 @@ export default function VendorPaymentsPage() {
 
       {showRecordModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Record Vendor Payment</h2>
+            {(suppliersFailed) && <p role="alert">Some choices could not be loaded. Reopen the form to retry.</p>}
             {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</div>}
 
             <form onSubmit={handleRecordPayment} className="space-y-4">
@@ -269,7 +246,7 @@ export default function VendorPaymentsPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700">Payment Date *</label>
                   <input
@@ -281,7 +258,7 @@ export default function VendorPaymentsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Amount ($) *</label>
+                  <label className="block text-xs font-medium text-slate-700">Amount ({currency}) *</label>
                   <input
                     type="number"
                     required
@@ -343,10 +320,10 @@ export default function VendorPaymentsPage() {
 
       {showAllocateModal && selectedPayment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-slate-900 mb-1">Allocate Payment #{selectedPayment.paymentNumber}</h2>
             <p className="text-xs text-slate-500 mb-4">
-              Supplier: {selectedPayment.supplier?.displayName} | Available: ${Number(selectedPayment.unallocatedAmount).toFixed(2)}
+              Supplier: {selectedPayment.supplier?.displayName} | Available: {selectedPayment.currency || currency} {Number(selectedPayment.unallocatedAmount).toFixed(2)}
             </p>
             {error && <div className="mb-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</div>}
 
@@ -365,22 +342,22 @@ export default function VendorPaymentsPage() {
                   }}
                   className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"
                 >
-                  <option value="">Select Open Vendor Bill...</option>
+                  <option value="">{finding ? "Loading…" : allocationFailed ? "Could not load records. Reopen to retry." : openBills.length ? "Select open bill" : "No unpaid bills in " + selectedPayment.currency}</option>
                   {openBills.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.billNumber} - Balance Due: ${Number(b.balanceDue).toFixed(2)}
+                      {b.billNumber} - Balance Due: {b.currency || currency} {Number(b.balanceDue).toFixed(2)}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">Allocation Amount ($) *</label>
+                <label className="block text-xs font-medium text-slate-700">Allocation Amount ({selectedPayment.currency || currency}) *</label>
                 <input
                   type="number"
                   required
                   min="0.01"
-                  max={Number(selectedPayment.unallocatedAmount)}
+                  max={Math.min(Number(selectedPayment.unallocatedAmount), Number(openBills.find(row => row.id === selectedBillId)?.balanceDue || 0))}
                   step="0.01"
                   value={allocationAmount || ""}
                   onChange={(e) => setAllocationAmount(Number(e.target.value))}

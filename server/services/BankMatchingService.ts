@@ -51,6 +51,7 @@ export class BankMatchingService {
         where: {
           organizationId: user.activeOrganizationId,
           amount: absAmount,
+          currency: transaction.bankAccount.currency,
           paymentDate: { gte: startDate, lte: endDate },
           status: "COMPLETED",
         },
@@ -96,6 +97,7 @@ export class BankMatchingService {
         where: {
           organizationId: user.activeOrganizationId,
           amount: absAmount,
+          currency: transaction.bankAccount.currency,
           paymentDate: { gte: startDate, lte: endDate },
           status: "COMPLETED",
         },
@@ -199,6 +201,10 @@ export class BankMatchingService {
       throw new ValidationError("Cannot match a voided transaction.");
     }
 
+    if (transaction.status !== "UNMATCHED") {
+      throw new ValidationError("Unmatch this transaction before assigning a new match.");
+    }
+
     // Update match without duplicate GL entry creation
     const updateData: {
       status: "MATCHED";
@@ -215,6 +221,10 @@ export class BankMatchingService {
         where: { id: input.targetId, organizationId: user.activeOrganizationId },
       });
       if (!payment) throw new NotFoundError("Customer payment not found");
+      if (payment.status === "VOID" || payment.currency !== transaction.bankAccount.currency ||
+          Number(transaction.amount) !== Number(payment.amount)) {
+        throw new ValidationError("The payment must be active and match the bank currency, direction and amount.");
+      }
 
       const existingMatch = await db.bankTransaction.findFirst({
         where: {
@@ -234,6 +244,10 @@ export class BankMatchingService {
         where: { id: input.targetId, organizationId: user.activeOrganizationId },
       });
       if (!payment) throw new NotFoundError("Vendor payment not found");
+      if (payment.status === "VOID" || payment.currency !== transaction.bankAccount.currency ||
+          Number(transaction.amount) !== -Number(payment.amount)) {
+        throw new ValidationError("The payment must be active and match the bank currency, direction and amount.");
+      }
 
       const existingMatch = await db.bankTransaction.findFirst({
         where: {
@@ -278,12 +292,12 @@ export class BankMatchingService {
     const updatedCount = await db.bankTransaction.updateMany({
       where: {
         id: transaction.id,
-        status: { notIn: ["RECONCILED", "VOIDED"] },
+        status: "UNMATCHED",
       },
       data: updateData,
     });
     if (updatedCount.count === 0) {
-      throw new ValidationError("Bank transaction is already reconciled or voided.");
+      throw new ValidationError("The bank transaction changed. Refresh before matching again.");
     }
 
     const updated = await db.bankTransaction.findUnique({

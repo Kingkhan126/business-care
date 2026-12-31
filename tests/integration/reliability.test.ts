@@ -187,6 +187,7 @@ describe("PostgreSQL reliability regressions", () => {
     const partial = await load();
     expect(partial.status).toBe("PARTIALLY_PAID");
     expect(Number(partial.balanceDue)).toBe(60);
+    await expect(InvoiceService.voidInvoice(user, draft.id)).rejects.toThrow(/cannot be voided/);
     await CustomerPaymentService.recordPayment(user, {
       ...input, amount: 60, applyTo: { ...input.applyTo, updatedAt: partial.updatedAt.toISOString() },
     });
@@ -204,6 +205,15 @@ describe("PostgreSQL reliability regressions", () => {
       ...invoiceInput(), updatedAt: corrected.updatedAt.toISOString(),
       lines: [{ ...invoiceInput().lines[0], unitPrice: 200, taxRate: 0, discount: 0, discountIsPercentage: false }],
     })).rejects.toThrow("can no longer be edited");
+  });
+
+  it("keeps both balances unchanged when a standalone payment uses another currency", async () => {
+    const invoice = await InvoiceService.create(user, invoiceInput());
+    await InvoiceService.issueInvoice(user, invoice.id);
+    const payment = await CustomerPaymentService.recordPayment(user, { customerId, paymentDate: date, amount: 100, currency: "PKR" });
+    await expect(CustomerPaymentService.allocatePayment(user, payment.id, { invoiceId: invoice.id, allocatedAmount: 100 })).rejects.toThrow(/currency/);
+    expect(Number((await db.salesInvoice.findUniqueOrThrow({ where: { id: invoice.id } })).balanceDue)).toBe(100);
+    expect(Number((await db.customerPayment.findUniqueOrThrow({ where: { id: payment.id } })).unallocatedAmount)).toBe(100);
   });
 
   it("serializes competing payment allocations and prevents overpayment", async () => {

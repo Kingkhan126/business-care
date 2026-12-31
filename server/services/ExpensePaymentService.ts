@@ -133,6 +133,9 @@ export class ExpensePaymentService {
         throw new NotFoundError("Expense not found");
       }
 
+      if (expense.currency !== bankAccount.currency) {
+        throw new ValidationError("Bank account currency must match the expense.");
+      }
       if (expense.status === ExpenseStatus.PAID) {
         return expense; // Idempotent
       }

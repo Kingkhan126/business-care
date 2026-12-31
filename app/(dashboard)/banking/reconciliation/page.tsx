@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -17,6 +19,7 @@ import {
 } from "lucide-react";
 
 export default function BankReconciliationPage() {
+  const workspaceCurrency = useWorkspaceCurrency();
   const [reconciliations, setReconciliations] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [activeSession, setActiveSession] = useState<any>(null);
@@ -32,6 +35,9 @@ export default function BankReconciliationPage() {
     statementEndingBalance: "",
     notes: "",
   });
+
+  const currency = activeSession?.bankAccount?.currency || accounts.find(a => a.id === activeSession?.bankAccountId)?.currency || workspaceCurrency;
+  const statementCurrency = accounts.find(a => a.id === startForm.bankAccountId)?.currency || workspaceCurrency;
 
   const fetchData = async () => {
     try {
@@ -137,7 +143,7 @@ export default function BankReconciliationPage() {
   const handleCompleteReconciliation = async () => {
     if (!activeSession) return;
     if (Math.abs(Number(activeSession.difference)) > 0.001) {
-      alert(`Cannot complete reconciliation. Difference must be $0.00. Current variance: $${Number(activeSession.difference).toFixed(2)}`);
+      alert(`Cannot complete reconciliation. Difference must be 0.00. Current variance: ${currency} ${Number(activeSession.difference).toFixed(2)}`);
       return;
     }
 
@@ -269,14 +275,14 @@ export default function BankReconciliationPage() {
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-semibold text-slate-500 uppercase">Beginning Bal</span>
               <div className="text-base font-bold text-slate-900 mt-1">
-                ${Number(activeSession.statementBeginningBalance).toFixed(2)}
+                {currency} {Number(activeSession.statementBeginningBalance).toFixed(2)}
               </div>
             </div>
 
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-semibold text-slate-500 uppercase">Cleared Inflow</span>
               <div className="text-base font-bold text-emerald-600 mt-1">
-                +${Number(activeSession.clearedDepositsTotal).toFixed(2)}
+                +{currency} {Number(activeSession.clearedDepositsTotal).toFixed(2)}
               </div>
               <span className="text-[10px] text-slate-400">({activeSession.clearedDepositsCount} items)</span>
             </div>
@@ -284,7 +290,7 @@ export default function BankReconciliationPage() {
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-semibold text-slate-500 uppercase">Cleared Outflow</span>
               <div className="text-base font-bold text-rose-600 mt-1">
-                -${Number(activeSession.clearedWithdrawalsTotal).toFixed(2)}
+                -{currency} {Number(activeSession.clearedWithdrawalsTotal).toFixed(2)}
               </div>
               <span className="text-[10px] text-slate-400">({activeSession.clearedWithdrawalsCount} items)</span>
             </div>
@@ -292,14 +298,14 @@ export default function BankReconciliationPage() {
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-semibold text-slate-500 uppercase">Reconciled Bal</span>
               <div className="text-base font-bold text-slate-900 mt-1">
-                ${Number(activeSession.reconciledBalance).toFixed(2)}
+                {currency} {Number(activeSession.reconciledBalance).toFixed(2)}
               </div>
             </div>
 
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-semibold text-slate-500 uppercase">Statement Target</span>
               <div className="text-base font-bold text-slate-900 mt-1">
-                ${Number(activeSession.statementEndingBalance).toFixed(2)}
+                {currency} {Number(activeSession.statementEndingBalance).toFixed(2)}
               </div>
             </div>
 
@@ -309,7 +315,7 @@ export default function BankReconciliationPage() {
                 {isZeroDiff ? <CheckCircle className="h-3.5 w-3.5 text-emerald-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />}
               </div>
               <div className="text-base font-bold mt-1">
-                ${diff.toFixed(2)}
+                {currency} {diff.toFixed(2)}
               </div>
               <span className="text-[10px] opacity-80">{isZeroDiff ? "Balanced (Ready)" : "Requires zero diff"}</span>
             </div>
@@ -385,13 +391,13 @@ export default function BankReconciliationPage() {
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-emerald-600">
-                          {amt > 0 ? `$${amt.toFixed(2)}` : "—"}
+                          {amt > 0 ? `${currency} ${amt.toFixed(2)}` : "—"}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-rose-600">
-                          {amt < 0 ? `$${Math.abs(amt).toFixed(2)}` : "—"}
+                          {amt < 0 ? `${currency} ${Math.abs(amt).toFixed(2)}` : "—"}
                         </td>
                         <td className={`py-3 px-4 text-right font-mono font-bold ${amt >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                          ${amt.toFixed(2)}
+                          {currency} {amt.toFixed(2)}
                         </td>
                       </tr>
                     );
@@ -479,7 +485,7 @@ export default function BankReconciliationPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Statement Ending Balance ($) *
+                  Statement Ending Balance ({statementCurrency}) *
                 </label>
                 <input
                   type="number"

@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -19,6 +21,7 @@ import {
 } from "lucide-react";
 
 export default function MatchingHubPage() {
+  const workspaceCurrency = useWorkspaceCurrency();
   const [unmatched, setUnmatched] = useState<any[]>([]);
   const [matched, setMatched] = useState<any[]>([]);
   const [selectedTx, setSelectedTx] = useState<any>(null);
@@ -247,7 +250,7 @@ export default function MatchingHubPage() {
                           {new Date(tx.transactionDate).toISOString().split("T")[0]}
                         </span>
                         <span className={`font-mono text-xs font-bold ${amt >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                          {amt >= 0 ? `+$${amt.toFixed(2)}` : `-$${Math.abs(amt).toFixed(2)}`}
+                          {amt >= 0 ? `+${tx.bankAccount?.currency || workspaceCurrency} ${amt.toFixed(2)}` : `-${tx.bankAccount?.currency || workspaceCurrency} ${Math.abs(amt).toFixed(2)}`}
                         </span>
                       </div>
                       <div className="text-xs font-bold text-slate-900 mt-1 line-clamp-1">
@@ -281,7 +284,7 @@ export default function MatchingHubPage() {
                         {selectedTx.reference && ` &bull; Ref: ${selectedTx.reference}`}
                       </p>
                     </div>
-                    <div className={`text-lg font-mono font-bold ${Number(selectedTx.amount) >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                    <div className={`text-lg font-mono font-bold {selectedTx.bankAccount?.currency || workspaceCurrency} {Number(selectedTx.amount) >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                       ${Number(selectedTx.amount).toFixed(2)}
                     </div>
                   </div>
@@ -398,7 +401,7 @@ export default function MatchingHubPage() {
                           </div>
                           <div className="text-right shrink-0">
                             <div className="font-mono text-sm font-bold text-slate-900 mb-2">
-                              ${cand.amount.toFixed(2)}
+                              {selectedTx.bankAccount?.currency || workspaceCurrency} {Number(cand.amount).toFixed(2)}
                             </div>
                             <button
                               onClick={() => handleMatch(cand)}
@@ -461,7 +464,7 @@ export default function MatchingHubPage() {
                         "Categorized GL"}
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900">
-                      ${Number(tx.amount).toFixed(2)}
+                      {tx.bankAccount?.currency || workspaceCurrency} {Number(tx.amount).toFixed(2)}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <button

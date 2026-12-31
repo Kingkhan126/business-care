@@ -57,7 +57,7 @@ export function InvoicePrintModal({ invoice, isOpen, onClose, canEdit, onEdit, a
       const lineDetails = (invoice.lines || [])
         .map(
           (l, i) =>
-            `${i + 1}. ${l.description} x ${l.quantity} @ PKR ${Number(l.unitPrice).toFixed(2)} = PKR ${(
+            `${i + 1}. ${l.description} x ${l.quantity} @ ${invoice.currency || "PKR"} ${Number(l.unitPrice).toFixed(2)} = ${invoice.currency || "PKR"} ${(
               Number(l.total ?? Number(l.quantity) * Number(l.unitPrice) - Number(l.discount || 0) + Number(l.taxAmount || 0))
             ).toFixed(2)}`
         )
@@ -75,9 +75,9 @@ Contact: ${invoice.customer?.phone || "—"}
 Items:
 ${lineDetails || "No line items recorded."}
 
-Grand Total: PKR ${Number(invoice.total || 0).toFixed(2)}
-Paid Amount: PKR ${Number(invoice.amountPaid || 0).toFixed(2)}
-Current Due: PKR ${Number(invoice.balanceDue || 0).toFixed(2)}
+Grand Total: ${invoice.currency || "PKR"} ${Number(invoice.total || 0).toFixed(2)}
+Paid Amount: ${invoice.currency || "PKR"} ${Number(invoice.amountPaid || 0).toFixed(2)}
+Current Due: ${invoice.currency || "PKR"} ${Number(invoice.balanceDue || 0).toFixed(2)}
 
 Thank you for choosing Adcare Meds & Pharmacy!
       `.trim();

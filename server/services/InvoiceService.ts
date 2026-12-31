@@ -346,12 +346,16 @@ export class InvoiceService {
         throw new NotFoundError("Sales Invoice not found");
       }
 
-      if (invoice.status === "VOID" || invoice.status === "PAID") {
+      if (!["DRAFT", "ISSUED", "OVERDUE"].includes(invoice.status) || invoice.amountPaid.gt(0)) {
         throw new ValidationError(`Invoice ${invoice.invoiceNumber} in status '${invoice.status}' cannot be voided.`);
       }
 
-      // Reverse inventory deduction if invoice was ISSUED or PARTIALLY_PAID
-      if ((invoice.status === "ISSUED" || invoice.status === "PARTIALLY_PAID") && invoice.warehouseId) {
+      const posted = await tx.accountingEvent.findFirst({
+        where: { organizationId: user.activeOrganizationId!, sourceType: "SalesInvoice", sourceId: id, eventType: "INVOICE_POSTED" },
+      });
+      if (posted) throw new ValidationError("Reverse the accounting entry before voiding this invoice.");
+
+      if (invoice.status !== "DRAFT" && invoice.warehouseId) {
         for (const line of invoice.lines) {
           if (line.productId) {
             const product = await ProductRepository.findByIdAndOrg(line.productId, user.activeOrganizationId!);

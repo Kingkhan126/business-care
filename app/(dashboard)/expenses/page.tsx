@@ -531,7 +531,7 @@ export default function ExpensesDashboardPage() {
                       )}
                     </td>
                     <td className="py-3 px-4 text-right font-semibold text-slate-900 font-mono">
-                      {formatCurrency(Number(expense.total))}
+                      {formatCurrency(Number(expense.total), expense.currency)}
                     </td>
                     <td className="py-3 px-4 text-center">{getStatusBadge(expense.status)}</td>
                     <td className="py-3 px-4 text-right">

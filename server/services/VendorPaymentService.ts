@@ -134,11 +134,13 @@ export class VendorPaymentService {
         throw new NotFoundError("Vendor Bill not found");
       }
 
+      if (payment.status === "VOID") throw new ValidationError("A void payment cannot be allocated.");
       if (payment.supplierId !== bill.supplierId) {
         throw new ValidationError("Payment and Bill must belong to the same supplier.");
       }
 
-      if (bill.status !== "RECEIVED" && bill.status !== "PARTIALLY_PAID") {
+      if (payment.currency !== bill.currency) throw new ValidationError("Payment currency must match the bill.");
+      if (!["RECEIVED", "PARTIALLY_PAID", "OVERDUE"].includes(bill.status)) {
         throw new ValidationError(`Cannot allocate payment to bill in status '${bill.status}'.`);
       }
 

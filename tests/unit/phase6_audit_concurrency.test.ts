@@ -290,6 +290,7 @@ describe("Phase 6 — Banking Concurrency & Invariant Verification Suite", () =>
       if (where.id === "tx_inflow_100") {
         return {
           id: "tx_inflow_100",
+          bankAccount: { currency: "PKR" },
           organizationId: "org_A",
           status: "UNMATCHED",
           amount: 1000,
@@ -305,6 +306,7 @@ describe("Phase 6 — Banking Concurrency & Invariant Verification Suite", () =>
     });
     (db.customerPayment.findFirst as any).mockResolvedValue({
       id: "pay_cust_555",
+      currency: "PKR",
       organizationId: "org_A",
       amount: 1000,
     });

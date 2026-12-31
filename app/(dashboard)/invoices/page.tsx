@@ -1,5 +1,7 @@
 "use client";
 
+import { loadRecords } from "@/lib/use-record-list";
+
 import * as React from "react";
 import { useState, useEffect } from "react";
 import { InvoiceRegister } from "@/components/invoices/InvoiceRegister";
@@ -158,10 +160,8 @@ export default function InvoicesPage() {
     let cancelled = false;
     async function choices<T>(path: string, save: (items: T[]) => void) {
       try {
-        const res = await fetch("/api/" + path + "?take=200");
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        if (!cancelled) save(data.items);
+        const items = await loadRecords<T>(path);
+        if (!cancelled) save(items);
       } catch {
         if (!cancelled)
           setError("Could not load " + path + ". Reopen this form to retry.");

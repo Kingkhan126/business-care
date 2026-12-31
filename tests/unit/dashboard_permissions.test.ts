@@ -24,7 +24,7 @@ describe("Dashboard authorization boundaries", () => {
     vi.mocked(db.salesInvoice.findMany).mockResolvedValue([]);
     const result = await DashboardService.getSummary({ ...user, permissions: ["invoices.read"] });
     expect(result.receivables).toBe(75);
-    expect(db.salesInvoice.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-A", currency: "EUR", status: { in: ["ISSUED", "PARTIALLY_PAID"] } } }));
+    expect(db.salesInvoice.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-A", currency: "EUR", status: { in: ["ISSUED", "PARTIALLY_PAID", "OVERDUE"] } } }));
     expect(db.journalEntryLine.aggregate).not.toHaveBeenCalled();
     expect(db.bankAccount.findMany).not.toHaveBeenCalled();
     expect(db.expense.findMany).not.toHaveBeenCalled();

@@ -245,7 +245,7 @@ export default function MasterTransactionsPage() {
                       )}
                     </td>
                     <td className={`py-3.5 px-4 text-right font-mono font-bold whitespace-nowrap ${amt >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                      {amt >= 0 ? `+$${amt.toFixed(2)}` : `-$${Math.abs(amt).toFixed(2)}`}
+                      {amt >= 0 ? `+${tx.bankAccount?.currency || ""} ${amt.toFixed(2)}` : `-${tx.bankAccount?.currency || ""} ${Math.abs(amt).toFixed(2)}`}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {tx.status !== "RECONCILED" && tx.status !== "VOIDED" && (

@@ -275,6 +275,23 @@ describe("Phase 6 — Certification Blocker Tests", () => {
       expect(db.bankTransaction.createMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "UNMATCHED", source: "IMPORT" }) }));
     });
 
+    it.each([
+      ["USD", 500, "COMPLETED"],
+      ["PKR", 499, "COMPLETED"],
+      ["PKR", -500, "COMPLETED"],
+      ["PKR", 500, "VOID"],
+    ])("rejects inconsistent bank matches (%s, %s, %s)", async (currency, amount, status) => {
+      vi.mocked(db.bankTransaction.findFirst).mockResolvedValueOnce({
+        id: "tx_imp", organizationId: "org_A", status: "UNMATCHED", amount, bankAccount: { currency: "PKR" },
+      } as any);
+      vi.mocked(db.customerPayment.findFirst).mockResolvedValueOnce({
+        id: "pay_1", organizationId: "org_A", amount: 500, currency, status,
+      } as any);
+      await expect(BankMatchingService.matchTransaction(userOrgA, {
+        bankTransactionId: "tx_imp", targetType: "CUSTOMER_PAYMENT", targetId: "pay_1",
+      })).rejects.toThrow(/currency, direction and amount/);
+    });
+
     it("Matching to CustomerPayment does NOT create GL journal", async () => {
       (db.bankTransaction.findFirst as any).mockImplementation(async ({ where }: any) => {
         if (where.id === "tx_imp") return { id: "tx_imp", organizationId: "org_A", status: "UNMATCHED", amount: 500, bankAccount: { linkedLedgerAccountId: "gl_1" } };

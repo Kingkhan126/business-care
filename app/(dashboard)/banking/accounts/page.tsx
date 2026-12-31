@@ -407,7 +407,7 @@ export default function BankAccountsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Opening Balance ($)
+                    Opening Balance ({formData.currency})
                   </label>
                   <input
                     type="number"
