@@ -244,7 +244,6 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
                   <TableHead>Customer Name</TableHead>
                   <TableHead>Contact</TableHead>
                   <TableHead>Location</TableHead>
-                  <TableHead>Currency</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -274,7 +273,6 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
                     <TableCell className="text-xs text-slate-300">
                       {[c.billingCity, c.billingCountry].filter(Boolean).join(", ") || "-"}
                     </TableCell>
-                    <TableCell className="font-mono text-xs font-semibold text-slate-200">{c.currency}</TableCell>
                     <TableCell>
                       <Badge variant={c.status === "ACTIVE" ? "success" : "default"}>
                         {c.status}
