@@ -1,23 +1,50 @@
 "use client";
 
 import * as React from "react";
-import { Printer, Download, Copy, Check, X } from "lucide-react";
+import { Printer, Pencil, Download, Copy, Check, X } from "lucide-react";
 import { InvoiceDocument, InvoiceDocumentData } from "./InvoiceDocument";
+import { saveInvoicePdf } from "@/lib/printing/save-invoice";
 import { printInvoice } from "@/lib/printing/print-invoice";
 
 interface InvoicePrintModalProps {
   invoice: InvoiceDocumentData | null;
   isOpen: boolean;
   onClose: () => void;
-  orgName?: string;
+  onEdit: () => void;
+  action: "print" | "save" | "preview";
+  editable: boolean;
 }
 
-export function InvoicePrintModal({ invoice, isOpen, onClose }: InvoicePrintModalProps) {
+export function InvoicePrintModal({ invoice, isOpen, onClose, onEdit, action, editable }: InvoicePrintModalProps) {
   const [copied, setCopied] = React.useState(false);
+
+  const [busy, setBusy] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const run = React.useCallback(async (mode: "print" | "save") => {
+    if (!invoice) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (mode === "save") await saveInvoicePdf(invoice.invoiceNumber);
+      else await printInvoice();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }, [invoice]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setFailed(false);
+    if (action === "preview") return;
+    const frame = requestAnimationFrame(() => run(action));
+    return () => cancelAnimationFrame(frame);
+  }, [action, isOpen, run]);
 
   if (!isOpen || !invoice) return null;
 
-  const handlePrint = () => printInvoice();
+
 
   const handleCopySummary = async () => {
     try {
@@ -63,7 +90,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 print:p-0 print:bg-white print:static print:z-0">
       <div className="relative flex flex-col w-full max-w-4xl max-h-[96vh] rounded-2xl glass-panel shadow-2xl border border-indigo-500/20 overflow-hidden print:border-none print:shadow-none print:max-h-none print:rounded-none">
         {/* Top Control Bar (Hidden when printing) */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-slate-900/90 print:hidden shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-3.5 border-b border-white/10 bg-slate-900/90 print:hidden shrink-0">
           <div className="flex items-center gap-2">
             <Printer className="h-5 w-5 text-indigo-400" />
             <h2 className="text-sm sm:text-base font-bold text-white">Tax Invoice Preview</h2>
@@ -72,7 +99,14 @@ Thank you for choosing Adcare Meds & Pharmacy!
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-3">
+            <button
+              onClick={onEdit} disabled={busy || !editable}
+              title={editable ? "Edit invoice" : "This invoice is locked"}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-indigo-200 bg-indigo-500/20 disabled:opacity-50"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </button>
             <button
               onClick={handleCopySummary}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
@@ -83,16 +117,16 @@ Thank you for choosing Adcare Meds & Pharmacy!
             </button>
 
             <button
-              onClick={handlePrint}
+              disabled={busy} onClick={() => run("save")}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-              title="Choose Save as PDF in the print dialog"
+              title="Download receipt as PDF"
             >
               <Download className="h-3.5 w-3.5 text-indigo-400" />
-              <span className="hidden sm:inline">Save PDF</span>
+              <span>Save PDF</span>
             </button>
 
             <button
-              onClick={handlePrint}
+              disabled={busy} onClick={() => run("print")}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30 transition-all"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -100,7 +134,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
             </button>
 
             <button
-              onClick={onClose}
+              disabled={busy} onClick={onClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors ml-1"
               title="Close preview"
             >
@@ -109,7 +143,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
           </div>
         </div>
 
-        {/* Scrollable Document Area */}
+        {failed && <p role="alert" className="p-2 text-sm text-rose-200 print:hidden">Could not prepare this receipt. Please try again.</p>}
         <div className="flex-1 overflow-auto p-2 sm:p-3 bg-slate-950/70 print:p-0 print:bg-white print:overflow-visible">
           <InvoiceDocument invoice={invoice} />
         </div>

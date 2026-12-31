@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
-import { Plus, Search, Pencil, Printer } from "lucide-react";
+import { Plus, Search, Download, Pencil, Printer } from "lucide-react";
 import { InvoicePrintModal, InvoicePrintData } from "@/components/invoices/InvoicePrintModal";
 import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import { useRouter } from "next/navigation";
@@ -112,6 +112,9 @@ export default function InvoicesPage() {
   const [editing, setEditing] = useState<SalesInvoice | null>(null);
   const [notice, setNotice] = useState("");
   const [printInvoice, setPrintInvoice] = useState<InvoicePrintData | null>(null);
+  const [action, setAction] = useState<"print" | "save" | "preview">("preview");
+  const [previewItem, setPreviewItem] = useState<SalesInvoice | null>(null);
+  const [opening, setOpening] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   const [selectedCustomer, setSelectedCustomer] = useState("");
@@ -177,6 +180,7 @@ export default function InvoicesPage() {
   const handleSaveInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const preview = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "preview";
     setSubmitting(true);
 
     try {
@@ -212,9 +216,16 @@ export default function InvoicesPage() {
         setEditing(null);
         return;
       }
+      if (!preview) {
+        setNotice(createdInvoice.invoiceNumber + " saved.");
+        return;
+      }
+      setAction("preview");
       // Load the same branding, cashier and payment data as the saved-invoice preview.
       const detailResponse = await fetch(`/api/invoices/${createdInvoice.id}`).catch(() => null);
-      setPrintInvoice(detailResponse?.ok ? await detailResponse.json() : createdInvoice);
+      const detail = detailResponse?.ok ? await detailResponse.json() : createdInvoice;
+      setPreviewItem(detail);
+      setPrintInvoice(detail);
       setIsPrintModalOpen(true);
     } catch (err: any) {
       setError(err.message);
@@ -223,19 +234,26 @@ export default function InvoicesPage() {
     }
   };
 
-  const handleOpenPrint = async (inv: SalesInvoice) => {
+  const handleOpenPrint = async (inv: SalesInvoice, mode: "preview" | "save" | "print") => {
+    if (opening) return;
+    setOpening(true);
+    setNotice("");
     try {
       const res = await fetch(`/api/invoices/${inv.id}`);
-      if (res.ok) {
-        const fullData = await res.json();
-        setPrintInvoice(fullData);
-        // Open only after tenant branding and full invoice data are available.
-        setIsPrintModalOpen(true);
-      }
-    } catch (e) {
-      console.error("Failed to fetch full invoice lines", e);
+      if (!res.ok) throw new Error();
+      const detail = await res.json();
+      setAction(mode);
+      setPreviewItem(detail);
+      setPrintInvoice(detail);
+      setIsPrintModalOpen(true);
+    } catch {
+      setNotice("Could not load the invoice. Please try again.");
+    } finally {
+      setOpening(false);
     }
   };
+
+  const canEdit = (inv: SalesInvoice) => ["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status);
 
   const handleIssueInvoice = async (id: string) => {
     try {
@@ -310,7 +328,7 @@ export default function InvoicesPage() {
               <th className="px-6 py-3">Total</th>
               <th className="px-6 py-3">Balance Due</th>
               <th className="px-6 py-3">Status</th>
-              <th className="px-6 py-3 text-right">Actions</th>
+              <th className="sticky right-0 bg-slate-900 px-3 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
@@ -333,7 +351,7 @@ export default function InvoicesPage() {
             ) : (
               invoices.map((inv) => (
                 <tr key={inv.id} className="hover:bg-white/[0.02] transition-colors">
-                  <td className="px-6 py-4 font-semibold text-indigo-400">{inv.invoiceNumber}</td>
+                  <td className="px-6 py-4 font-semibold text-indigo-400"><button disabled={opening} title="Preview invoice" onClick={() => handleOpenPrint(inv, "preview")}>{inv.invoiceNumber}</button></td>
                   <td className="px-6 py-4 font-medium text-slate-200">{inv.customer?.displayName}</td>
                   <td className="px-6 py-4 text-slate-400">{new Date(inv.dueDate).toLocaleDateString()}</td>
                   <td className="px-6 py-4 font-semibold text-slate-200">PKR {Number(inv.total).toFixed(2)}</td>
@@ -353,15 +371,21 @@ export default function InvoicesPage() {
                       {inv.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-right space-x-3 whitespace-nowrap">
-                    <button
-                      onClick={() => handleOpenPrint(inv)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
-                      title="Print or save invoice as PDF"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      Print / Save
-                    </button>
+                  <td className="sticky right-0 bg-slate-900 px-3 py-3 text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-3">
+                      <button disabled={!canEdit(inv) || opening} onClick={() => openForm(inv)}
+                        title={canEdit(inv) ? "Edit invoice" : "This invoice is locked"}
+                        className="inline-flex items-center gap-1 rounded-md bg-indigo-500/20 px-2 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/40 disabled:opacity-50">
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </button>
+                      <button disabled={opening} onClick={() => handleOpenPrint(inv, "print")}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-200 hover:text-white">
+                        <Printer className="h-3.5 w-3.5" /> Print
+                      </button>
+                      <button disabled={opening} onClick={() => handleOpenPrint(inv, "save")} title="Download receipt as PDF"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-300 hover:text-white">
+                        <Download className="h-3.5 w-3.5" /> Save
+                      </button>
                     {inv.status === "DRAFT" && (
                       <button
                         onClick={() => handleIssueInvoice(inv.id)}
@@ -370,14 +394,7 @@ export default function InvoicesPage() {
                         Issue
                       </button>
                     )}
-                    {["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status) && (
-                      <button
-                        onClick={() => openForm(inv)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-300 hover:text-white"
-                      >
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))
@@ -533,8 +550,13 @@ export default function InvoicesPage() {
                   disabled={submitting}
                   className="rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-700 px-4 py-2 text-sm font-semibold text-white bevel-raised hover:from-indigo-400 hover:to-indigo-600 hover:shadow-glow-indigo disabled:opacity-50 transition-all duration-150"
                 >
-                  {submitting ? "Saving..." : editing ? "Save Changes" : "Save & Print Invoice"}
+                  {submitting ? "Saving..." : editing ? "Save Changes" : "Save Invoice"}
                 </button>
+                {!editing && <button type="submit" value="preview" disabled={submitting}
+                  className="rounded-lg border border-indigo-400/40 px-4 py-2 text-sm font-semibold text-indigo-200">
+                  Save &amp; Preview
+                </button>}
+
               </div>
             </form>
           </div>
@@ -544,6 +566,13 @@ export default function InvoicesPage() {
       {/* Invoice Print & Save Modal */}
       <InvoicePrintModal
         invoice={printInvoice}
+        action={action}
+        editable={!!previewItem && canEdit(previewItem)}
+        onEdit={() => {
+          if (!previewItem) return;
+          setIsPrintModalOpen(false);
+          openForm(previewItem);
+        }}
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
       />
