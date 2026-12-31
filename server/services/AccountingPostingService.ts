@@ -83,6 +83,8 @@ export class AccountingPostingService {
 
     try {
       return await db.$transaction(async (tx) => {
+        // Serialize posting with invoice edits before reading financial amounts.
+        await tx.$queryRaw`SELECT id FROM "SalesInvoice" WHERE id = ${invoiceId} AND "organizationId" = ${user.activeOrganizationId!} FOR UPDATE`;
         const invoice = await tx.salesInvoice.findFirst({
           where: { id: invoiceId, organizationId: user.activeOrganizationId! },
           include: { lines: true, customer: true },

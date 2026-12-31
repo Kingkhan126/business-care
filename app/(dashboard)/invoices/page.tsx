@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
-import { Plus, Search, Receipt, CheckCircle, Ban, DollarSign, Printer } from "lucide-react";
+import { Plus, Search, Pencil, Printer } from "lucide-react";
 import { InvoicePrintModal, InvoicePrintData } from "@/components/invoices/InvoicePrintModal";
 import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import { useRouter } from "next/navigation";
@@ -29,7 +29,9 @@ interface Product {
 }
 
 interface InvoiceLine {
-  productId?: string;
+  productId?: string | null;
+  serviceId?: string | null;
+  unitOfMeasure?: string | null;
   description: string;
   quantity: number;
   unitPrice: number;
@@ -42,6 +44,7 @@ interface InvoiceLine {
 interface SalesInvoice {
   id: string;
   invoiceNumber: string;
+  updatedAt: string;
   customerId: string;
   issueDate: string;
   dueDate: string;
@@ -106,7 +109,8 @@ export default function InvoicesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Print & Share modal state
+  const [editing, setEditing] = useState<SalesInvoice | null>(null);
+  const [notice, setNotice] = useState("");
   const [printInvoice, setPrintInvoice] = useState<InvoicePrintData | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
@@ -162,34 +166,36 @@ export default function InvoicesPage() {
     updated[index] = {
       ...updated[index],
       productId: productId || undefined,
+      serviceId: undefined,
+      unitOfMeasure: undefined,
       description: prod ? `${prod.name} (${prod.sku})` : updated[index].description,
       unitPrice: prod ? Number(prod.sellingPrice) : updated[index].unitPrice,
     };
     setLines(updated);
   };
 
-  const handleCreateInvoice = async (e: React.FormEvent) => {
+  const handleSaveInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/invoices", {
-        method: "POST",
+      const res = await fetch(editing ? `/api/invoices/${editing.id}` : "/api/invoices", {
+        method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: selectedCustomer,
-          currency,
-          issueDate,
-          dueDate,
-          notes: notes || undefined,
+          ...(editing ? { updatedAt: editing.updatedAt } : { currency }),
+          issueDate: editing?.issueDate.slice(0, 10) === issueDate ? editing.issueDate : issueDate,
+          dueDate: editing?.dueDate.slice(0, 10) === dueDate ? editing.dueDate : dueDate,
+          notes: notes || null,
           lines,
         }),
       });
 
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.error || "Failed to create invoice");
+        throw new Error(errData.details?.[0]?.message || errData.error || "Failed to save invoice");
       }
 
       const createdInvoice = await res.json();
@@ -201,7 +207,11 @@ export default function InvoicesPage() {
       setLines([{ description: "", quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }]);
       fetchData();
 
-      // Automatically open Print & Share modal for instant customer handoff
+      if (editing) {
+        setNotice(editing.invoiceNumber + " updated.");
+        setEditing(null);
+        return;
+      }
       // Load the same branding, cashier and payment data as the saved-invoice preview.
       const detailResponse = await fetch(`/api/invoices/${createdInvoice.id}`).catch(() => null);
       setPrintInvoice(detailResponse?.ok ? await detailResponse.json() : createdInvoice);
@@ -242,21 +252,21 @@ export default function InvoicesPage() {
     }
   };
 
-  const handleVoidInvoice = async (id: string) => {
-    if (!confirm("Are you sure you want to void this invoice? This will restore any deducted inventory.")) return;
-    try {
-      const res = await fetch(`/api/invoices/${id}/void`, { method: "POST" });
-      if (res.ok) {
-        alert("Invoice voided successfully.");
-        fetchData();
-      } else {
-        const data = await res.json();
-        alert(data.error || "Failed to void invoice");
-      }
-    } catch (err) {
-      console.error("Void failed:", err);
-    }
-  };
+  function openForm(inv: SalesInvoice | null) {
+    setError(null);
+    setNotice("");
+    setEditing(inv);
+    setSelectedCustomer(inv?.customerId ?? "");
+    setIssueDate((inv?.issueDate ?? new Date().toISOString()).slice(0, 10));
+    setDueDate((inv?.dueDate ?? new Date(Date.now() + 30 * 86400000).toISOString()).slice(0, 10));
+    setNotes(inv?.notes ?? "");
+    setLines(inv?.lines?.map(line => ({
+      productId: line.productId, serviceId: line.serviceId, unitOfMeasure: line.unitOfMeasure,
+      description: line.description, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice),
+      discount: Number(line.discount ?? 0), taxRate: Number(line.taxRate ?? 0), product: line.product,
+    })) ?? [{ description: "", quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }]);
+    setShowCreateModal(true);
+  }
 
   return (
     <div className="space-y-6">
@@ -266,7 +276,7 @@ export default function InvoicesPage() {
           <p className="text-sm text-slate-400">Manage invoices, issue documents, and track customer payments.</p>
         </div>
         <button
-          onClick={() => setShowCreateModal(true)}
+          onClick={() => openForm(null)}
           className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-700 px-4 py-2 text-sm font-semibold text-white bevel-raised hover:from-indigo-400 hover:to-indigo-600 hover:shadow-glow-indigo transition-all duration-150"
         >
           <Plus className="h-4 w-4" />
@@ -274,6 +284,7 @@ export default function InvoicesPage() {
         </button>
       </div>
 
+      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
       {/* Search bar — glass panel with recessed input */}
       <div className="flex items-center gap-3 rounded-xl glass-panel p-3 shadow-glass-sm">
         <div className="relative flex-1">
@@ -289,7 +300,7 @@ export default function InvoicesPage() {
       </div>
 
       {/* Data table — glass panel */}
-      <div className="overflow-hidden rounded-xl glass-panel shadow-glass-md">
+      <div className="overflow-x-auto rounded-xl glass-panel shadow-glass-md">
         <table className="w-full text-left text-sm text-slate-400">
           <thead className="border-b border-white/5 text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
@@ -346,10 +357,10 @@ export default function InvoicesPage() {
                     <button
                       onClick={() => handleOpenPrint(inv)}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
-                      title="Print or share invoice with customer"
+                      title="Print or save invoice as PDF"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      Print / Share
+                      Print / Save
                     </button>
                     {inv.status === "DRAFT" && (
                       <button
@@ -359,12 +370,12 @@ export default function InvoicesPage() {
                         Issue
                       </button>
                     )}
-                    {(inv.status === "ISSUED" || inv.status === "PARTIALLY_PAID") && (
+                    {["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status) && (
                       <button
-                        onClick={() => handleVoidInvoice(inv.id)}
-                        className="text-xs font-semibold text-rose-400 hover:text-rose-300 transition-colors"
+                        onClick={() => openForm(inv)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-300 hover:text-white"
                       >
-                        Void
+                        <Pencil className="h-3.5 w-3.5" /> Edit
                       </button>
                     )}
                   </td>
@@ -379,20 +390,24 @@ export default function InvoicesPage() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-3xl rounded-2xl glass-panel shadow-glass-lg p-6 max-h-[90vh] overflow-y-auto border border-indigo-500/10">
-            <h2 className="text-lg font-bold text-white mb-4 text-depth">Create Sales Invoice</h2>
+            <h2 className="text-lg font-bold text-white mb-4 text-depth">{editing ? "Edit " + editing.invoiceNumber : "Create Sales Invoice"}</h2>
             {error && <div className="mb-4 rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-400">{error}</div>}
 
-            <form onSubmit={handleCreateInvoice} className="space-y-4">
+            <form onSubmit={handleSaveInvoice} className="space-y-4">
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-400">Customer *</label>
                   <select
                     required
+                    disabled={Number(editing?.amountPaid) > 0}
                     value={selectedCustomer}
                     onChange={(e) => setSelectedCustomer(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-white/10 glass-input p-2 text-sm text-slate-200"
                   >
                     <option value="">Select Customer...</option>
+                    {editing && !customers.some(c => c.id === editing.customerId) && (
+                      <option value={editing.customerId}>{editing.customer.displayName}</option>
+                    )}
                     {customers.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.displayName} ({c.customerNumber})
@@ -426,12 +441,16 @@ export default function InvoicesPage() {
                 <label className="block text-xs font-bold uppercase text-slate-500 mb-2">Line Items</label>
                 <div className="space-y-3">
                   {lines.map((line, idx) => (
-                    <div key={idx} className="flex gap-2 items-center glass-surface p-3 rounded-lg border border-white/5">
+                    <div key={idx} className="flex flex-wrap gap-2 items-center glass-surface p-3 rounded-lg border border-white/5">
                       <select
+                        value={line.productId ?? ""}
                         onChange={(e) => handleProductSelect(idx, e.target.value)}
                         className="w-1/3 rounded-lg border border-white/10 glass-input p-1.5 text-xs text-slate-200"
                       >
                         <option value="">Select Item (Optional)...</option>
+                        {line.productId && !products.some(p => p.id === line.productId) && (
+                          <option value={line.productId}>{line.product?.name || line.description}</option>
+                        )}
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name} - PKR {Number(p.sellingPrice).toFixed(2)}
@@ -454,7 +473,8 @@ export default function InvoicesPage() {
                         type="number"
                         placeholder="Qty"
                         required
-                        min="1"
+                        min="0.0001"
+                        step="0.0001"
                         value={line.quantity}
                         onChange={(e) => {
                           const updated = [...lines];
@@ -477,6 +497,14 @@ export default function InvoicesPage() {
                         }}
                         className="w-28 rounded-lg border border-white/10 glass-input p-1.5 text-xs text-slate-200"
                       />
+                      {lines.length > 1 && <button type="button" className="text-xs text-rose-300"
+                        onClick={() => setLines(lines.filter((_, i) => i !== idx))}>Remove</button>}
+                      {editing && <div className="flex gap-3 w-full text-xs text-slate-300">
+                        <label>Discount (PKR) <input type="number" min="0" step="0.01" required className="glass-input w-24 rounded p-1"
+                          value={line.discount} onChange={e => setLines(lines.map((l,i) => i === idx ? {...l, discount: Number(e.target.value)} : l))} /></label>
+                        <label>Tax (%) <input type="number" min="0" step="any" required className="glass-input w-20 rounded p-1"
+                          value={line.taxRate} onChange={e => setLines(lines.map((l,i) => i === idx ? {...l, taxRate: Number(e.target.value)} : l))} /></label>
+                      </div>}
                     </div>
                   ))}
                 </div>
@@ -489,10 +517,13 @@ export default function InvoicesPage() {
                 </button>
               </div>
 
+              {editing && <label className="block text-xs text-slate-300">Notes
+                <textarea className="mt-1 w-full rounded-lg glass-input p-2" value={notes} onChange={e => setNotes(e.target.value)} />
+              </label>}
               <div className="flex justify-end gap-3 pt-4 border-t border-white/5">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
+                  disabled={submitting} onClick={() => setShowCreateModal(false)}
                   className="rounded-lg border border-white/10 glass-surface px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/5 transition-colors"
                 >
                   Cancel
@@ -502,7 +533,7 @@ export default function InvoicesPage() {
                   disabled={submitting}
                   className="rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-700 px-4 py-2 text-sm font-semibold text-white bevel-raised hover:from-indigo-400 hover:to-indigo-600 hover:shadow-glow-indigo disabled:opacity-50 transition-all duration-150"
                 >
-                  {submitting ? "Saving & Preparing..." : "Save & Print Invoice"}
+                  {submitting ? "Saving..." : editing ? "Save Changes" : "Save & Print Invoice"}
                 </button>
               </div>
             </form>
@@ -510,7 +541,7 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      {/* Invoice Print & Share Modal */}
+      {/* Invoice Print & Save Modal */}
       <InvoicePrintModal
         invoice={printInvoice}
         isOpen={isPrintModalOpen}

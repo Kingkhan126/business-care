@@ -57,6 +57,11 @@ export const SalesInvoiceSchema = z.object({
 
 export type SalesInvoiceInput = z.input<typeof SalesInvoiceSchema>;
 
+export const InvoiceEditSchema = SalesInvoiceSchema.pick({
+  customerId: true, issueDate: true, dueDate: true, notes: true, lines: true,
+}).extend({ updatedAt: z.string().datetime() }).strict();
+export type InvoiceEditInput = z.infer<typeof InvoiceEditSchema>;
+
 // CUSTOMER PAYMENTS
 export const CustomerPaymentSchema = z.object({
   customerId: z.string().min(1, "Customer is required"),

@@ -12,8 +12,8 @@ import { SessionUser } from "@/types/auth";
 import { assertTenantAccess } from "../authorization/tenant";
 import { requirePermission } from "../authorization/permissions";
 import { NotFoundError, ValidationError, ConflictError } from "@/lib/errors";
-import { SalesInvoiceInput } from "@/lib/validation/transactions";
-import { InvoiceStatus } from "@prisma/client";
+import { InvoiceEditInput, SalesInvoiceInput } from "@/lib/validation/transactions";
+import { Prisma, InvoiceStatus } from "@prisma/client";
 
 export class InvoiceService {
   static async list(
@@ -158,6 +158,87 @@ export class InvoiceService {
     }
 
     throw new ConflictError("Failed to generate a unique invoice number. Please try again.");
+  }
+
+  static async update(user: SessionUser, id: string, input: InvoiceEditInput) {
+    const organizationId = user.activeOrganizationId;
+    if (!organizationId) throw new NotFoundError("No active organization selected");
+    assertTenantAccess(user, organizationId);
+    requirePermission(user, "invoices.update");
+
+    return db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "SalesInvoice" WHERE id = ${id} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const invoice = await tx.salesInvoice.findFirst({
+        where: { id, organizationId },
+        include: { lines: true, _count: { select: { creditNotes: true, paymentAllocations: true } } },
+      });
+      if (!invoice) throw new NotFoundError("Invoice not found");
+      if (invoice.updatedAt.toISOString() !== input.updatedAt) {
+        throw new ConflictError("This invoice changed. Close and reopen it before editing.");
+      }
+      if (!["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(invoice.status)) {
+        throw new ValidationError("This invoice can no longer be edited.");
+      }
+      const posted = await tx.accountingEvent.findFirst({
+        where: { organizationId, sourceType: "SalesInvoice", sourceId: id, eventType: "INVOICE_POSTED" },
+      });
+      if (posted || invoice._count.creditNotes) {
+        throw new ConflictError("Invoices posted to accounting or linked to credit notes are locked.");
+      }
+      if (input.customerId !== invoice.customerId) {
+        if (invoice._count.paymentAllocations || invoice.amountPaid.gt(0)) {
+          throw new ValidationError("The customer cannot change after a payment.");
+        }
+        const customer = await tx.customer.findFirst({ where: { id: input.customerId, organizationId, status: "ACTIVE" } });
+        if (!customer) throw new ValidationError("Select an active customer in your organization.");
+      }
+      await validateTransactionReferences(tx, organizationId, { ...input, sourceSalesOrderId: invoice.sourceSalesOrderId });
+      const calculated = CalculationEngine.calculateDocument(input.lines);
+      const balanceDue = new Prisma.Decimal(calculated.total).minus(invoice.amountPaid);
+      if (balanceDue.lt(0)) throw new ValidationError("The total cannot be less than the amount already paid.");
+
+      // Aggregate repeated products first so a price-only change never moves inventory.
+      if (invoice.status !== "DRAFT" && invoice.warehouseId) {
+        const changes = new Map<string, Prisma.Decimal>();
+        function add(productId: string | null | undefined, quantity: Prisma.Decimal | number) {
+          if (productId) changes.set(productId, (changes.get(productId) ?? new Prisma.Decimal(0)).plus(quantity));
+        }
+        for (const line of invoice.lines) add(line.productId, line.quantity);
+        calculated.lines.forEach((line, i) => add(input.lines[i].productId, -line.quantity));
+        for (const productId of Array.from(changes.keys()).sort()) {
+          const delta = changes.get(productId)!;
+          if (delta.isZero()) continue;
+          const product = await tx.product.findFirst({ where: { id: productId, organizationId } });
+          if (product?.trackInventory) {
+            await InventoryService.adjustStock(user, {
+              productId, warehouseId: invoice.warehouseId, adjustmentType: "CORRECTION",
+              quantityChange: delta.toNumber(), reason: `Sales Invoice ${invoice.invoiceNumber} Edited`,
+            }, tx);
+          }
+        }
+      }
+      const { lines, ...totals } = calculated;
+      const updated = await tx.salesInvoice.update({
+        where: { id },
+        data: {
+          ...totals, balanceDue, customerId: input.customerId, notes: input.notes,
+          issueDate: new Date(input.issueDate), dueDate: new Date(input.dueDate),
+          status: invoice.amountPaid.gt(0) && balanceDue.isZero() ? "PAID" : invoice.status,
+          lines: {
+            deleteMany: {},
+            create: lines.map((line, i) => ({
+              ...line, productId: input.lines[i].productId || null, serviceId: input.lines[i].serviceId || null,
+              unitOfMeasure: input.lines[i].unitOfMeasure,
+            })),
+          },
+        },
+      });
+      await tx.auditLog.create({ data: {
+        organizationId, actorId: user.id, action: "invoice.updated", entityType: "SalesInvoice", entityId: id,
+        metadata: { invoiceNumber: invoice.invoiceNumber, previousTotal: invoice.total.toString(), total: totals.total },
+      } });
+      return updated;
+    });
   }
 
   static async issueInvoice(user: SessionUser, id: string) {

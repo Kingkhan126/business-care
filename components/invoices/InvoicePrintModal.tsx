@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Printer, Share2, Copy, Check, X } from "lucide-react";
+import { Printer, Download, Copy, Check, X } from "lucide-react";
 import { InvoiceDocument, InvoiceDocumentData } from "./InvoiceDocument";
 import { printInvoice } from "@/lib/printing/print-invoice";
 
@@ -59,21 +59,6 @@ Thank you for choosing Adcare Meds & Pharmacy!
     }
   };
 
-  const handleShare = async () => {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: `Tax Invoice ${invoice.invoiceNumber} - Adcare Meds & Pharmacy`,
-          text: `Tax Invoice ${invoice.invoiceNumber} for PKR ${Number(invoice.total).toFixed(2)} from Adcare Meds & Pharmacy.`,
-        });
-      } catch {
-        handleCopySummary();
-      }
-    } else {
-      handleCopySummary();
-    }
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 print:p-0 print:bg-white print:static print:z-0">
       <div className="relative flex flex-col w-full max-w-4xl max-h-[96vh] rounded-2xl glass-panel shadow-2xl border border-indigo-500/20 overflow-hidden print:border-none print:shadow-none print:max-h-none print:rounded-none">
@@ -98,12 +83,12 @@ Thank you for choosing Adcare Meds & Pharmacy!
             </button>
 
             <button
-              onClick={handleShare}
+              onClick={handlePrint}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-              title="Share invoice"
+              title="Choose Save as PDF in the print dialog"
             >
-              <Share2 className="h-3.5 w-3.5 text-indigo-400" />
-              <span className="hidden sm:inline">Share</span>
+              <Download className="h-3.5 w-3.5 text-indigo-400" />
+              <span className="hidden sm:inline">Save PDF</span>
             </button>
 
             <button
@@ -111,7 +96,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30 transition-all"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Print / Save PDF</span>
+              <span>Print</span>
             </button>
 
             <button
