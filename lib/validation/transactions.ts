@@ -64,9 +64,10 @@ export type InvoiceEditInput = z.infer<typeof InvoiceEditSchema>;
 
 // CUSTOMER PAYMENTS
 export const CustomerPaymentSchema = z.object({
+  applyTo: z.object({ invoiceId: z.string().min(1), updatedAt: z.string().datetime() }).optional(),
   customerId: z.string().min(1, "Customer is required"),
   paymentDate: validDate,
-  amount: z.number().positive("Payment amount must be greater than zero"),
+  amount: z.number().positive("Payment amount must be greater than zero").multipleOf(0.01),
   currency: z.string().min(3).max(3).default("USD"),
   paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "CARD", "CHEQUE", "OTHER"]).default("BANK_TRANSFER"),
   reference: z.string().optional().nullable(),

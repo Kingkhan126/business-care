@@ -1,5 +1,6 @@
 import { nextDocumentNumber } from "./DocumentNumberService";
 import { db } from "@/db/client";
+import type { Prisma } from "@prisma/client";
 import { CustomerPaymentRepository } from "../repositories/CustomerPaymentRepository";
 import { CustomerRepository } from "../repositories/CustomerRepository";
 import { SessionUser } from "@/types/auth";
@@ -92,6 +93,12 @@ export class CustomerPaymentService {
             },
           });
 
+          if (input.applyTo) {
+            await this.allocateInTransaction(tx, user, payment.id, {
+              invoiceId: input.applyTo.invoiceId, allocatedAmount: input.amount,
+            }, input.applyTo.updatedAt);
+            return { ...payment, unallocatedAmount: payment.unallocatedAmount.minus(input.amount) };
+          }
           return payment;
         });
       } catch (err: any) {
@@ -113,13 +120,20 @@ export class CustomerPaymentService {
     assertTenantAccess(user, user.activeOrganizationId);
     requirePermission(user, "payments.create");
 
-    return db.$transaction(async (tx) => {
+    return db.$transaction(tx => this.allocateInTransaction(tx, user, paymentId, input));
+  }
+
+  private static async allocateInTransaction(
+    tx: Prisma.TransactionClient, user: SessionUser, paymentId: string,
+    input: CustomerPaymentAllocationInput, expectedUpdate?: string,
+  ) {
+      const organizationId = user.activeOrganizationId!;
       // Pessimistic row locking on BOTH CustomerPayment unallocatedAmount AND SalesInvoice balanceDue
       await tx.$queryRaw`SELECT "unallocatedAmount" FROM "CustomerPayment" WHERE id = ${paymentId} AND "organizationId" = ${user.activeOrganizationId!} FOR UPDATE`;
       await tx.$queryRaw`SELECT "balanceDue" FROM "SalesInvoice" WHERE id = ${input.invoiceId} AND "organizationId" = ${user.activeOrganizationId!} FOR UPDATE`;
 
       const payment = await tx.customerPayment.findFirst({
-        where: { id: paymentId, organizationId: user.activeOrganizationId! },
+        where: { id: paymentId, organizationId },
       });
 
       if (!payment) {
@@ -127,7 +141,7 @@ export class CustomerPaymentService {
       }
 
       const invoice = await tx.salesInvoice.findFirst({
-        where: { id: input.invoiceId, organizationId: user.activeOrganizationId! },
+        where: { id: input.invoiceId, organizationId },
       });
 
       if (!invoice) {
@@ -138,7 +152,13 @@ export class CustomerPaymentService {
         throw new ValidationError("Payment and Invoice must belong to the same customer.");
       }
 
-      if (invoice.status !== "ISSUED" && invoice.status !== "PARTIALLY_PAID") {
+      if (expectedUpdate && invoice.updatedAt.toISOString() !== expectedUpdate) {
+        throw new ConflictError("Invoice changed. Refresh and check the balance before recording another payment.");
+      }
+      if (expectedUpdate && payment.currency !== invoice.currency) {
+        throw new ValidationError("Payment currency must match the invoice.");
+      }
+      if (!["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status)) {
         throw new ValidationError(`Cannot allocate payment to invoice in status '${invoice.status}'.`);
       }
 
@@ -202,6 +222,5 @@ export class CustomerPaymentService {
       });
 
       return allocation;
-    });
   }
 }

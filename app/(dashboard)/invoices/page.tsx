@@ -42,6 +42,7 @@ interface InvoiceLine {
 }
 
 interface SalesInvoice {
+  currency: string;
   id: string;
   invoiceNumber: string;
   updatedAt: string;
@@ -111,6 +112,9 @@ export default function InvoicesPage() {
 
   const [editing, setEditing] = useState<SalesInvoice | null>(null);
   const [notice, setNotice] = useState("");
+  const [paying, setPaying] = useState<SalesInvoice | null>(null);
+  const paymentDialog = React.useRef<HTMLDialogElement>(null);
+  const [paymentError, setPaymentError] = useState("");
   const [printInvoice, setPrintInvoice] = useState<InvoicePrintData | null>(null);
   const [action, setAction] = useState<"print" | "save" | "preview">("preview");
   const [previewItem, setPreviewItem] = useState<SalesInvoice | null>(null);
@@ -255,6 +259,39 @@ export default function InvoicesPage() {
 
   const canEdit = (inv: SalesInvoice) => ["DRAFT", "ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status);
 
+  async function recordPayment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!paying || submitting) return;
+    const form = new FormData(event.currentTarget);
+    setSubmitting(true);
+    setPaymentError("");
+    try {
+      const response = await fetch("/api/customer-payments", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: paying.customerId, currency: paying.currency,
+          applyTo: { invoiceId: paying.id, updatedAt: paying.updatedAt },
+          amount: Number(form.get("amount")), paymentDate: form.get("date"),
+          paymentMethod: form.get("method"), reference: form.get("reference") || undefined,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setPaymentError(result.error || "Could not record payment.");
+        return;
+      }
+      paymentDialog.current?.close();
+      setPaying(null);
+      setNotice(`Payment ${result.paymentNumber} recorded for ${paying.invoiceNumber}.`);
+      await fetchData();
+      await refreshDashboardAfterSave().catch(() => router.refresh());
+    } catch {
+      setPaymentError("Could not confirm payment. Refresh and check the balance before trying again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const handleIssueInvoice = async (id: string) => {
     try {
       const res = await fetch(`/api/invoices/${id}/issue`, { method: "POST" });
@@ -327,7 +364,7 @@ export default function InvoicesPage() {
               <th className="px-6 py-3">Due Date</th>
               <th className="px-6 py-3">Total</th>
               <th className="px-6 py-3">Balance Due</th>
-              <th className="px-6 py-3">Status</th>
+              <th className="px-4 py-3">Payment status</th>
               <th className="sticky right-0 bg-slate-900 px-3 py-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -354,25 +391,38 @@ export default function InvoicesPage() {
                   <td className="px-6 py-4 font-semibold text-indigo-400"><button disabled={opening} title="Preview invoice" onClick={() => handleOpenPrint(inv, "preview")}>{inv.invoiceNumber}</button></td>
                   <td className="px-6 py-4 font-medium text-slate-200">{inv.customer?.displayName}</td>
                   <td className="px-6 py-4 text-slate-400">{new Date(inv.dueDate).toLocaleDateString()}</td>
-                  <td className="px-6 py-4 font-semibold text-slate-200">PKR {Number(inv.total).toFixed(2)}</td>
-                  <td className="px-6 py-4 font-semibold text-slate-200">PKR {Number(inv.balanceDue).toFixed(2)}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 font-semibold text-slate-200 whitespace-nowrap">{inv.currency} {Number(inv.total).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-semibold text-slate-200 whitespace-nowrap">{inv.currency} {Number(inv.balanceDue).toFixed(2)}
+                    <div className="text-xs font-normal text-emerald-300">Paid {inv.currency} {Number(inv.amountPaid).toFixed(2)}</div>
+                  </td>
+                  <td className="px-4 py-4 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${
                         inv.status === "PAID"
                           ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                          : inv.status === "ISSUED" || inv.status === "PARTIALLY_PAID"
-                          ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                          : inv.status === "ISSUED" || inv.status === "PARTIALLY_PAID" || inv.status === "OVERDUE"
+                          ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
                           : inv.status === "VOID" || inv.status === "CANCELLED"
                           ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
                           : "bg-white/5 text-slate-400 border-white/10"
                       }`}
                     >
-                      {inv.status}
+                      {["ISSUED", "OVERDUE", "PARTIALLY_PAID"].includes(inv.status)
+                        ? Number(inv.balanceDue) === 0 ? "No balance" : Number(inv.amountPaid) > 0 ? "Partially paid" : "Unpaid"
+                        : inv.status === "PAID" ? "Paid" : inv.status}
                     </span>
+                    {inv.status === "OVERDUE" && <div className="text-xs text-rose-300">Overdue</div>}
                   </td>
                   <td className="sticky right-0 bg-slate-900 px-3 py-3 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-3">
+                      {["ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(inv.status) && Number(inv.balanceDue) > 0 && (
+                        <button onClick={() => {
+                          setNotice(""); setPaymentError(""); setPaying(inv);
+                          paymentDialog.current?.showModal();
+                        }} className="rounded-md bg-emerald-500/15 px-2 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30">
+                          Record Payment
+                        </button>
+                      )}
                       <button disabled={!canEdit(inv) || opening} onClick={() => openForm(inv)}
                         title={canEdit(inv) ? "Edit invoice" : "This invoice is locked"}
                         className="inline-flex items-center gap-1 rounded-md bg-indigo-500/20 px-2 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/40 disabled:opacity-50">
@@ -564,6 +614,34 @@ export default function InvoicesPage() {
       )}
 
       {/* Invoice Print & Save Modal */}
+      <dialog ref={paymentDialog} aria-labelledby="payment-title" onCancel={e => { if (submitting) e.preventDefault(); }}
+        onClose={() => setPaying(null)} className="m-auto w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-slate-900 p-6 text-white shadow-xl backdrop:bg-black/70">
+        {paying && <form onSubmit={recordPayment} className="space-y-4 text-sm">
+          <h2 id="payment-title" className="text-lg font-bold">Record Payment · {paying.invoiceNumber}</h2>
+          <p>{paying.customer.displayName} · Balance due <strong>{paying.currency} {Number(paying.balanceDue).toFixed(2)}</strong></p>
+          <label className="block">Amount received ({paying.currency})
+            <input autoFocus name="amount" type="number" required min="0.01" step="0.01" max={Number(paying.balanceDue)}
+              defaultValue={Number(paying.balanceDue).toFixed(2)} className="mt-1 w-full rounded-lg glass-input p-2" />
+          </label>
+          <p className="text-xs text-slate-300">Enter a smaller amount for a partial payment. Only record money you have received.</p>
+          <label className="block">Payment method
+            <select required name="method" defaultValue="" className="mt-1 w-full rounded-lg bg-slate-800 p-2">
+              <option value="" disabled>Select method</option>
+              <option value="CASH">Cash</option><option value="BANK_TRANSFER">Bank transfer</option>
+              <option value="CARD">Card</option><option value="CHEQUE">Cheque</option><option value="OTHER">Other</option>
+            </select>
+          </label>
+          <label className="block">Payment date
+            <input type="date" required name="date" defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} className="mt-1 w-full rounded-lg glass-input p-2" />
+          </label>
+          <label className="block">Reference (optional)<input name="reference" className="mt-1 w-full rounded-lg glass-input p-2" /></label>
+          {paymentError && <p role="alert" className="text-rose-300">{paymentError}</p>}
+          <div className="flex justify-end gap-4">
+            <button type="button" disabled={submitting} onClick={() => paymentDialog.current?.close()}>Cancel</button>
+            <button disabled={submitting} className="rounded-lg bg-emerald-700 px-4 py-2 font-semibold hover:bg-emerald-600">{submitting ? "Saving..." : "Confirm Payment"}</button>
+          </div>
+        </form>}
+      </dialog>
       <InvoicePrintModal
         invoice={printInvoice}
         action={action}

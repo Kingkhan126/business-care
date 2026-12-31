@@ -171,6 +171,31 @@ describe("PostgreSQL reliability regressions", () => {
     expect(allocated).toBe("ROLLBACK-000001");
   });
 
+  it("records invoice payments atomically and rolls back a repeated partial payment", async () => {
+    const draft = await InvoiceService.create(user, invoiceInput());
+    const issued = await InvoiceService.issueInvoice(user, draft.id);
+    const input = {
+      customerId, paymentDate: date, currency: "USD", amount: 40, paymentMethod: "CASH" as const,
+      applyTo: { invoiceId: draft.id, updatedAt: issued.updatedAt.toISOString() },
+    };
+    const count = () => db.customerPayment.count({ where: { customerId } });
+    const before = await count();
+    const results = await Promise.allSettled([1, 2].map(() => CustomerPaymentService.recordPayment(user, input)));
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(await count()).toBe(before + 1);
+    const load = () => db.salesInvoice.findUniqueOrThrow({ where: { id: draft.id } });
+    const partial = await load();
+    expect(partial.status).toBe("PARTIALLY_PAID");
+    expect(Number(partial.balanceDue)).toBe(60);
+    await CustomerPaymentService.recordPayment(user, {
+      ...input, amount: 60, applyTo: { ...input.applyTo, updatedAt: partial.updatedAt.toISOString() },
+    });
+    const paid = await load();
+    expect(paid.status).toBe("PAID");
+    expect(Number(paid.amountPaid)).toBe(100);
+    expect(Number(paid.balanceDue)).toBe(0);
+  });
+
   it("serializes competing payment allocations and prevents overpayment", async () => {
     const invoice = await InvoiceService.create(user, invoiceInput());
     await InvoiceService.issueInvoice(user, invoice.id);
