@@ -237,9 +237,9 @@ body {
   #invoice-printable-area {
     margin: 0 auto !important;
     padding: 0 !important;
-    width: 100% !important;
+    width: 80mm !important;
     max-width: 100% !important;
-    border: 1px solid #07356c !important;
+    border: none !important;
     box-shadow: none !important;
     background: #ffffff !important;
     color: #0f172a !important;

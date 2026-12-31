@@ -23,7 +23,7 @@ describe("Conditional invoice branding", () => {
     expect(html).toContain(`src="${logoUrl}"`);
     expect(html).toContain('alt="Tenant logo"');
     expect(html.match(/data-invoice-logo/g)).toHaveLength(1);
-    expect(html.indexOf("data-invoice-logo")).toBeLessThan(html.indexOf("TAX INVOICE"));
+    expect(html.indexOf("data-invoice-logo")).toBeLessThan(html.indexOf("AD CARE Meds"));
   });
 
   it.each(["load", "error"])("waits for logo %s before opening print / PDF output", async event => {

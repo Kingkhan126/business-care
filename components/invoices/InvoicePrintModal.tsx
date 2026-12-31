@@ -130,7 +130,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
         </div>
 
         <div className="py-2 text-center text-xs text-slate-400 bg-slate-900 print:hidden shrink-0">
-          A4 portrait · Additional products continue on the next printed page
+          80 mm receipt · Additional products continue on the next printed page
         </div>
       </div>
     </div>
