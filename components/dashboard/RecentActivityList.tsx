@@ -130,7 +130,7 @@ export function RecentActivityList({ activities, currency = "USD" }: RecentActiv
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-xs font-bold text-white truncate font-mono">
+                      <p className="text-sm font-medium text-white truncate">
                         {item.title}
                       </p>
                       <span
@@ -158,8 +158,8 @@ export function RecentActivityList({ activities, currency = "USD" }: RecentActiv
                     >
                       {isInflow ? "+" : "-"}{item.currency || currency} {Math.abs(item.amount).toFixed(2)}
                     </p>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      {item.status}
+                    <span className="text-xs text-slate-400">
+                      {item.status.replaceAll("_"," ")}
                     </span>
                   </div>
                   <Link

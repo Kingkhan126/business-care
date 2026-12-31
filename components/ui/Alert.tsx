@@ -9,10 +9,10 @@ export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Alert({ className, variant = "info", title, children, ...props }: AlertProps) {
   const icons = {
-    info: <Info className="h-5 w-5 text-sky-400 drop-shadow-[0_0_6px_rgba(56,189,248,0.5)]" />,
-    success: <CheckCircle2 className="h-5 w-5 text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.5)]" />,
-    warning: <AlertTriangle className="h-5 w-5 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.5)]" />,
-    error: <AlertCircle className="h-5 w-5 text-red-400 drop-shadow-[0_0_6px_rgba(248,113,113,0.5)]" />,
+    info: <Info className="h-5 w-5 text-sky-400" />,
+    success: <CheckCircle2 className="h-5 w-5 text-emerald-400" />,
+    warning: <AlertTriangle className="h-5 w-5 text-amber-400" />,
+    error: <AlertCircle className="h-5 w-5 text-red-400" />,
   };
 
   const styles = {
@@ -25,7 +25,7 @@ export function Alert({ className, variant = "info", title, children, ...props }
   return (
     <div
       role="alert"
-      className={cn("flex gap-3 rounded-xl border p-4 text-sm leading-relaxed backdrop-blur-md shadow-glass-sm", styles[variant], className)}
+      className={cn("flex gap-3 rounded-xl border p-4 text-sm leading-relaxed ", styles[variant], className)}
       {...props}
     >
       <div className="flex-shrink-0 mt-0.5">{icons[variant]}</div>

@@ -10,11 +10,18 @@ interface InvoicePrintModalProps {
   invoice: InvoiceDocumentData | null;
   isOpen: boolean;
   onClose: () => void;
+  canEdit: boolean;
   onEdit: () => void;
   action: "print" | "save" | "preview";
 }
 
-export function InvoicePrintModal({ invoice, isOpen, onClose, onEdit, action }: InvoicePrintModalProps) {
+export function InvoicePrintModal({ invoice, isOpen, onClose, canEdit, onEdit, action }: InvoicePrintModalProps) {
+  const modal=React.useRef<HTMLDialogElement>(null);
+  React.useEffect(()=>{
+    const dialog=modal.current;
+    if(isOpen) dialog?.showModal();
+    return ()=>dialog?.close();
+  },[isOpen]);
   const [copied, setCopied] = React.useState(false);
 
   const [busy, setBusy] = React.useState(false);
@@ -86,7 +93,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-2 sm:p-4 print:p-0 print:bg-white print:static print:z-0">
+    <dialog ref={modal} onCancel={onClose} aria-label="Invoice preview" className="m-auto w-[min(96vw,900px)] p-0 print:max-w-none">
       <div className="relative flex flex-col w-full max-w-4xl max-h-[96vh] rounded-2xl glass-panel shadow-2xl border border-indigo-500/20 overflow-hidden print:border-none print:shadow-none print:max-h-none print:rounded-none">
         {/* Top Control Bar (Hidden when printing) */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-3.5 border-b border-white/10 bg-slate-900/90 print:hidden shrink-0">
@@ -98,14 +105,14 @@ Thank you for choosing Adcare Meds & Pharmacy!
             </span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-3">
-            <button
+          <div className="flex flex-wrap items-center gap-1 sm:gap-3">
+            {canEdit&&<button
               onClick={onEdit} disabled={busy}
-              title="Edit invoice"
+              title={["VOID", "CANCELLED"].includes(invoice.status) ? "Create an editable replacement draft" : "Edit invoice"}
               className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-indigo-200 bg-indigo-500/20 disabled:opacity-50"
             >
-              <Pencil className="h-3.5 w-3.5" /> Edit
-            </button>
+              <Pencil className="h-3.5 w-3.5" /> {["VOID", "CANCELLED"].includes(invoice.status) ? "Edit as Copy" : "Edit"}
+            </button>}
             <button
               onClick={handleCopySummary}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
@@ -151,7 +158,7 @@ Thank you for choosing Adcare Meds & Pharmacy!
           80 mm receipt · Additional products continue on the next printed page
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

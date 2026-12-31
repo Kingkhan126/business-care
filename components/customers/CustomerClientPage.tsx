@@ -139,7 +139,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Customer Directory & Master Records
+            Customers
           </h1>
           <p className="text-xs text-slate-500">
             Manage customer accounts, billing details, contact info, and credit terms.
@@ -152,13 +152,13 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
 
       <Card>
         <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <UserCheck className="h-5 w-5 text-indigo-600" />
                 Customer Directory ({customers.length})
               </CardTitle>
-              <CardDescription>Master customer dataset scoped to your organization.</CardDescription>
+              <CardDescription>Customer details and account status.</CardDescription>
             </div>
             <form onSubmit={handleSearch} className="flex items-center gap-2">
               <div className="relative">
@@ -168,7 +168,7 @@ export function CustomerClientPage({ initialCustomers }: CustomerClientPageProps
                   placeholder="Search name, number, email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9 text-xs w-64"
+                  className="pl-9 text-xs w-full sm:w-64"
                 />
               </div>
               <Button type="submit" variant="secondary" className="text-xs">

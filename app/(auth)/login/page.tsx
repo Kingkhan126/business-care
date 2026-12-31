@@ -45,7 +45,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-6 lg:p-8 font-sans">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)] p-4 sm:p-6 lg:p-8 font-sans">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow-md border border-slate-200">
@@ -55,19 +55,19 @@ export default function LoginPage() {
               className="h-full w-full object-contain rounded-xl"
             />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Sign in to AD CARE &amp; MEDS PHARMACY
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            Sign in to AD Care &amp; Meds
           </h1>
-          <p className="text-xs text-slate-500 max-w-xs mx-auto">
-            Industrial Business Management & Accounting Platform
+          <p className="text-xs text-slate-400 max-w-xs mx-auto">
+            Manage your pharmacy, sales and accounts.
           </p>
         </div>
 
-        <Card className="shadow-lg border-slate-200">
+        <Card className="border-[var(--edge)]">
           <CardHeader>
             <CardTitle>Account Sign In</CardTitle>
             <CardDescription>
-              Enter your corporate credentials to access your organization.
+              Enter your email and password.
             </CardDescription>
           </CardHeader>
           <form onSubmit={handleSubmit}>
@@ -81,6 +81,7 @@ export default function LoginPage() {
               <Input
                 label="Email Address"
                 type="email"
+                autoComplete="email"
                 placeholder="name@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -91,7 +92,8 @@ export default function LoginPage() {
               <Input
                 label="Password"
                 type="password"
-                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                autoComplete="current-password"
+                placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 leftIcon={<Lock className="h-4 w-4" />}
@@ -102,9 +104,9 @@ export default function LoginPage() {
               <Button type="submit" className="w-full" isLoading={isLoading}>
                 Sign In
               </Button>
-              <p className="text-center text-xs text-slate-500">
+              <p className="text-center text-xs text-slate-400">
                 Don&apos;t have an organization account?{" "}
-                <Link href="/register" className="font-semibold text-indigo-600 hover:text-indigo-500">
+                <Link href="/register" className="font-semibold text-indigo-300 hover:text-indigo-500">
                   Create Business Organization
                 </Link>
               </p>
@@ -113,7 +115,7 @@ export default function LoginPage() {
         </Card>
 
         <div className="text-center text-[11px] text-slate-400">
-          Industrial Foundation Architecture &bull; Secure Multi-Tenant Framework
+          AD Care &amp; Meds
         </div>
       </div>
     </div>

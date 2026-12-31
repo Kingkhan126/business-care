@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import React, { useState, useEffect } from 'react';
 import { Plus, FileSpreadsheet, RefreshCw, CheckCircle, RotateCcw } from 'lucide-react';
 
@@ -13,21 +14,22 @@ interface JournalLine {
 
 interface JournalEntry {
   id: string;
-  entryNumber: string;
+  journalNumber: string;
   entryDate: string;
   status: string;
-  sourceType: string;
+  source: string;
   sourceId: string | null;
-  memo: string | null;
+  description: string | null;
   lines: Array<{
     id: string;
     debit: number;
     credit: number;
-    account: { code: string; name: string };
+    account: { accountCode: string; accountName: string };
   }>;
 }
 
 export default function JournalEntriesPage() {
+  const currency=useWorkspaceCurrency();
   const [journals, setJournals] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export default function JournalEntriesPage() {
       const res = await fetch('/api/accounting/journals');
       const data = await res.json();
       if (data.success) {
-        setJournals(data.data);
+        setJournals(data.data.items);
       } else {
         setError(data.error || 'Failed to fetch journal entries');
       }
@@ -131,7 +133,7 @@ export default function JournalEntriesPage() {
               <div key={journal.id} className="border border-slate-200 bg-white rounded-lg p-4 shadow-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
                   <div className="flex items-center gap-3">
-                    <span className="font-mono font-bold text-sm text-slate-900">{journal.entryNumber}</span>
+                    <span className="font-mono font-bold text-sm text-slate-900">{journal.journalNumber}</span>
                     <span className="text-xs text-slate-500">
                       {new Date(journal.entryDate).toLocaleDateString()}
                     </span>
@@ -143,7 +145,7 @@ export default function JournalEntriesPage() {
                       {journal.status}
                     </span>
                     <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono">
-                      {journal.sourceType}
+                      {journal.source}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -168,23 +170,23 @@ export default function JournalEntriesPage() {
                   </div>
                 </div>
 
-                {journal.memo && (
-                  <p className="text-xs text-slate-600 italic mb-3">Memo: {journal.memo}</p>
+                {journal.description && (
+                  <p className="text-xs text-slate-600 italic mb-3">Memo: {journal.description}</p>
                 )}
 
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-slate-500 border-b border-slate-100 text-left">
                       <th className="pb-1 font-semibold">Account</th>
-                      <th className="pb-1 font-semibold text-right">Debit ($)</th>
-                      <th className="pb-1 font-semibold text-right">Credit ($)</th>
+                      <th className="pb-1 font-semibold text-right">Debit ({currency})</th>
+                      <th className="pb-1 font-semibold text-right">Credit ({currency})</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
                     {journal.lines.map((l) => (
                       <tr key={l.id}>
                         <td className="py-1 font-mono text-slate-800">
-                          {l.account.code} - {l.account.name}
+                          {l.account.accountCode} - {l.account.accountName}
                         </td>
                         <td className="py-1 text-right font-mono">
                           {Number(l.debit) > 0 ? Number(l.debit).toFixed(2) : '-'}
@@ -198,8 +200,8 @@ export default function JournalEntriesPage() {
                   <tfoot>
                     <tr className="font-bold border-t border-slate-200">
                       <td className="pt-2 text-slate-700">Total</td>
-                      <td className="pt-2 text-right font-mono text-slate-900">${totalDebit.toFixed(2)}</td>
-                      <td className="pt-2 text-right font-mono text-slate-900">${totalCredit.toFixed(2)}</td>
+                      <td className="pt-2 text-right font-mono text-slate-900">{totalDebit.toFixed(2)}</td>
+                      <td className="pt-2 text-right font-mono text-slate-900">{totalCredit.toFixed(2)}</td>
                     </tr>
                   </tfoot>
                 </table>

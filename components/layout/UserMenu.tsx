@@ -18,17 +18,17 @@ export function UserMenu({ user }: { user: SessionUser }) {
   };
 
   return (
-    <div className="relative">
+    <div className="relative" onKeyDown={e=>{if(e.key==="Escape")setIsOpen(false)}}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2.5 rounded-full p-1 text-slate-300 hover:bg-white/5 focus:outline-none focus:ring-2 focus:ring-indigo-600 transition-colors"
         aria-expanded={isOpen}
-        aria-haspopup="true"
+        aria-label={"Profile for "+user.name}
       >
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white shadow-glow-indigo">
           {getInitials(user.name)}
         </div>
-        <span className="hidden text-xs font-medium text-slate-300 sm:inline-block">
+        <span className="hidden text-xs font-medium text-slate-300 sm:inline-block max-w-[140px] truncate">
           {user.name}
         </span>
         <ChevronDown className="hidden h-3.5 w-3.5 text-slate-500 sm:inline-block" />

@@ -187,7 +187,7 @@ export function SupplierClientPage({ initialSuppliers }: SupplierClientPageProps
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Vendor & Supplier Directory
+            Vendors
           </h1>
           <p className="text-xs text-slate-500">
             Manage vendor accounts, contact info, supply terms, and payment currencies.
@@ -200,7 +200,7 @@ export function SupplierClientPage({ initialSuppliers }: SupplierClientPageProps
 
       <Card>
         <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Truck className="h-5 w-5 text-indigo-600" />
@@ -216,7 +216,7 @@ export function SupplierClientPage({ initialSuppliers }: SupplierClientPageProps
                   placeholder="Search name, number, email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9 text-xs w-64"
+                  className="pl-9 text-xs w-full sm:w-64"
                 />
               </div>
               <Button type="submit" variant="secondary" className="text-xs">

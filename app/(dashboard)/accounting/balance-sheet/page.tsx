@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import React, { useState, useEffect } from 'react';
 import { Scale, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 
@@ -10,6 +11,7 @@ interface StatementLine {
 }
 
 export default function BalanceSheetPage() {
+  const currency=useWorkspaceCurrency();
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,8 +91,8 @@ export default function BalanceSheetPage() {
               </div>
             </div>
             <div className="text-right font-mono">
-              <div>Assets: <span className="font-bold">${Number(report.totalAssets).toFixed(2)}</span></div>
-              <div>Liabilities + Equity: <span className="font-bold">${Number(report.totalLiabilitiesAndEquity).toFixed(2)}</span></div>
+              <div>Assets: <span className="font-bold">{currency} {Number(report.totalAssets).toFixed(2)}</span></div>
+              <div>Liabilities + Equity: <span className="font-bold">{currency} {Number(report.totalLiabilitiesAndEquity).toFixed(2)}</span></div>
             </div>
           </div>
 
@@ -104,13 +106,13 @@ export default function BalanceSheetPage() {
                 {report.assets.lines.map((l: StatementLine) => (
                   <div key={l.code} className="flex justify-between py-1 text-slate-700">
                     <span>{l.code} - {l.name}</span>
-                    <span className="font-mono">${Number(l.amount).toFixed(2)}</span>
+                    <span className="font-mono">{currency} {Number(l.amount).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
               <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 mt-2">
                 <span>TOTAL ASSETS</span>
-                <span className="font-mono text-indigo-700">${Number(report.assets.total).toFixed(2)}</span>
+                <span className="font-mono text-indigo-700">{currency} {Number(report.assets.total).toFixed(2)}</span>
               </div>
             </div>
 
@@ -123,13 +125,13 @@ export default function BalanceSheetPage() {
                 {report.liabilities.lines.map((l: StatementLine) => (
                   <div key={l.code} className="flex justify-between py-1 text-slate-700">
                     <span>{l.code} - {l.name}</span>
-                    <span className="font-mono">${Number(l.amount).toFixed(2)}</span>
+                    <span className="font-mono">{currency} {Number(l.amount).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
               <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 mt-2">
                 <span>TOTAL LIABILITIES</span>
-                <span className="font-mono text-slate-800">${Number(report.liabilities.total).toFixed(2)}</span>
+                <span className="font-mono text-slate-800">{currency} {Number(report.liabilities.total).toFixed(2)}</span>
               </div>
             </div>
 
@@ -142,24 +144,24 @@ export default function BalanceSheetPage() {
                 {report.equity.lines.map((l: StatementLine) => (
                   <div key={l.code} className="flex justify-between py-1 text-slate-700">
                     <span>{l.code} - {l.name}</span>
-                    <span className="font-mono">${Number(l.amount).toFixed(2)}</span>
+                    <span className="font-mono">{currency} {Number(l.amount).toFixed(2)}</span>
                   </div>
                 ))}
                 <div className="flex justify-between py-1 text-slate-700 italic">
                   <span>Current Period Retained Earnings (Net Profit)</span>
-                  <span className="font-mono">${Number(report.equity.currentPeriodNetIncome).toFixed(2)}</span>
+                  <span className="font-mono">{currency} {Number(report.equity.currentPeriodNetIncome).toFixed(2)}</span>
                 </div>
               </div>
               <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 mt-2">
                 <span>TOTAL EQUITY</span>
-                <span className="font-mono text-slate-800">${Number(report.equity.total).toFixed(2)}</span>
+                <span className="font-mono text-slate-800">{currency} {Number(report.equity.total).toFixed(2)}</span>
               </div>
             </div>
 
             {/* TOTAL LIABILITIES & EQUITY */}
             <div className="bg-slate-900 text-white p-4 rounded-lg flex justify-between items-center text-sm font-bold">
               <span>TOTAL LIABILITIES & EQUITY</span>
-              <span className="font-mono text-lg text-emerald-400">${Number(report.totalLiabilitiesAndEquity).toFixed(2)}</span>
+              <span className="font-mono text-lg text-emerald-400">{currency} {Number(report.totalLiabilitiesAndEquity).toFixed(2)}</span>
             </div>
           </div>
         </div>

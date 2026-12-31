@@ -30,7 +30,7 @@ export function Tabs({
 
 export function TabList({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex space-x-1 border-b border-white/10", className)}>
+    <div className={cn("flex overflow-x-auto whitespace-nowrap space-x-1 border-b border-white/10", className)}>
       {children}
     </div>
   );
@@ -52,7 +52,7 @@ export function TabTrigger({
 
   return (
     <button
-      onClick={() => ctx.setActiveTab(value)}
+      aria-pressed={isActive} onClick={() => ctx.setActiveTab(value)}
       className={cn(
         "px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px focus:outline-none",
         isActive

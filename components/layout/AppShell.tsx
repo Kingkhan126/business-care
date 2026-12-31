@@ -19,30 +19,60 @@ export function AppShell({
   currency,
   children,
 }: AppShellProps) {
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
-
+  const [compact, setCompact] = React.useState(false);
+  const drawer = React.useRef<HTMLDialogElement>(null);
+  React.useEffect(() => {
+    try {
+      setCompact(localStorage.getItem("adcare-compact") === "true");
+    } catch {}
+    const large = window.matchMedia("(min-width:1024px)");
+    function close() {
+      if (large.matches) drawer.current?.close();
+    }
+    large.addEventListener("change", close);
+    return () => large.removeEventListener("change", close);
+  }, []);
+  function toggle() {
+    setCompact(!compact);
+    try {
+      localStorage.setItem("adcare-compact", String(!compact));
+    } catch {}
+  }
+  const props = {
+    permissions: user.permissions,
+    organizationName,
+    currency,
+    onCloseMobile: () => drawer.current?.close(),
+  };
   return (
     <WorkspaceCurrencyContext.Provider value={currency || "PKR"}>
-    <div className="flex h-screen w-full overflow-hidden bg-transparent text-slate-200 font-sans">
-      <Sidebar
-        permissions={user.permissions}
-        isOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-      />
-
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <Header
-          user={user}
-          onToggleMobileSidebar={() => setIsMobileSidebarOpen(open => !open)}
-          organizationName={organizationName}
-          currency={currency}
-        />
-
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">{children}</div>
-        </main>
-      </div>
-    </div>
+      <Permissions.Provider value={user.permissions}>
+        <div className="workspace">
+          <div className="hidden lg:flex print:hidden">
+            <Sidebar {...props} compact={compact} />
+          </div>
+          <dialog
+            className="drawer print:hidden"
+            aria-label="Navigation"
+            ref={drawer}
+            onClick={(e) => {
+              if (e.target === drawer.current) drawer.current?.close();
+            }}
+          >
+            <Sidebar {...props} compact={false} />
+          </dialog>
+          <div className="flex flex-1 min-w-0 flex-col">
+            <Header
+              user={user}
+              compact={compact}
+              toggle={toggle}
+              mobile={() => drawer.current?.showModal()}
+            />
+            <main>{children}</main>
+          </div>
+        </div>
+      </Permissions.Provider>
     </WorkspaceCurrencyContext.Provider>
   );
 }
+export const Permissions = React.createContext<string[]>([]);

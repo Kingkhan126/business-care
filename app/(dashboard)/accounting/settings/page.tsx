@@ -5,9 +5,9 @@ import { Settings, Save, RefreshCw, CheckCircle2 } from 'lucide-react';
 
 interface AccountOption {
   id: string;
-  code: string;
-  name: string;
-  type: string;
+  accountCode: string;
+  accountName: string;
+  accountType: string;
 }
 
 interface MappingItem {
@@ -75,7 +75,7 @@ export default function AccountMappingsPage() {
       const mapData = await mapRes.json();
 
       if (accData.success) {
-        setAccounts(accData.data);
+        setAccounts(accData.data.items);
       }
       if (mapData.success) {
         const mapObj: Record<string, string> = {};
@@ -177,7 +177,7 @@ export default function AccountMappingsPage() {
                     <option value="">-- Select GL Account --</option>
                     {accounts.map((acc) => (
                       <option key={acc.id} value={acc.id}>
-                        {acc.code} - {acc.name} ({acc.type})
+                        {acc.accountCode} - {acc.accountName} ({acc.accountType})
                       </option>
                     ))}
                   </select>

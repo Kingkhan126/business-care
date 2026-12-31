@@ -14,35 +14,27 @@ export interface DialogProps {
 }
 
 export function Dialog({ isOpen, onClose, title, description, children, className }: DialogProps) {
+  const ref = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+    const modal = ref.current;
+    if (isOpen) modal?.showModal();
+    return () => modal?.close();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal Content */}
-      <div
-        role="dialog"
+    <dialog ref={ref} onCancel={onClose}
+        onClick={event => {
+          if (event.target !== event.currentTarget) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
+        }}
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         aria-describedby={description ? "dialog-description" : undefined}
         className={cn(
-          "relative z-10 w-full max-w-lg rounded-2xl glass-panel p-6 shadow-glass-lg border border-indigo-500/10 transition-all",
+          "m-auto max-h-[90dvh] overflow-y-auto w-[92vw] max-w-lg rounded-2xl glass-panel p-6 shadow-glass-lg border border-indigo-500/10 transition-all",
           className
         )}
       >
@@ -66,7 +58,6 @@ export function Dialog({ isOpen, onClose, title, description, children, classNam
         )}
 
         <div className="mt-4">{children}</div>
-      </div>
-    </div>
+    </dialog>
   );
 }

@@ -75,16 +75,16 @@ export function OrganizationSwitcher({
   };
 
   return (
-    <div className="relative">
+    <div className="relative" onKeyDown={e=>{if(e.key==="Escape")setIsOpen(false)}}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-lg border border-white/10 glass-surface px-3 py-1.5 text-left text-xs transition-colors hover:border-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+        className="flex w-full items-center gap-2 rounded-lg border border-white/10 glass-surface px-3 py-1.5 text-left text-xs transition-colors hover:border-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-indigo-600"
         aria-expanded={isOpen}
       >
         <div className="flex h-6 w-6 items-center justify-center rounded bg-indigo-500/20 text-indigo-400">
           <Building2 className="h-3.5 w-3.5" />
         </div>
-        <div className="hidden flex-col sm:flex">
+        <div className="flex flex-1 flex-col">
           <span className="font-semibold text-slate-200 line-clamp-1 max-w-[130px]">
             {organizationName}
           </span>
@@ -96,8 +96,8 @@ export function OrganizationSwitcher({
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl glass-panel p-2 shadow-glass-lg space-y-2">
-            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-indigo-400/50">
+          <div className="absolute left-0 z-50 mt-2 w-[min(288px,88vw)] rounded-xl glass-panel p-2 shadow-glass-lg space-y-2">
+            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Active Business Organization
             </div>
 

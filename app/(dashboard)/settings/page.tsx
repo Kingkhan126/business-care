@@ -96,10 +96,9 @@ export default function SettingsPage() {
   // Load All Data
   const loadData = React.useCallback(async () => {
     try {
-      const [orgRes, settingsRes, membersRes, invRes, rolesRes] = await Promise.all([
+      const [orgRes, settingsRes, invRes, rolesRes] = await Promise.all([
         fetch("/api/organization"),
         fetch("/api/organization/settings"),
-        fetch("/api/organization/members/list").catch(() => fetch("/api/organization/members")),
         fetch("/api/organization/invitations"),
         fetch("/api/organization/roles"),
       ]);
@@ -418,7 +417,7 @@ export default function SettingsPage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 {/* Logo Uploader */}
-                <div className="flex items-center gap-6 rounded-lg border border-slate-200 bg-slate-50/50 p-4">
+                <div className="flex items-center gap-6 rounded-lg border border-slate-200 glass-surface p-4">
                   <div className="relative flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white shadow-xs overflow-hidden">
                     {profile.logoUrl ? (
                       <Image

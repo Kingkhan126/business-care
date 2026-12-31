@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import React, { useState, useEffect } from 'react';
 import { BarChart3, RefreshCw } from 'lucide-react';
 
@@ -10,6 +11,7 @@ interface StatementSection {
 }
 
 export default function ProfitAndLossPage() {
+  const currency=useWorkspaceCurrency();
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,13 +77,13 @@ export default function ProfitAndLossPage() {
               {report.revenue.lines.map((l: StatementSection) => (
                 <div key={l.code} className="flex justify-between py-1 text-slate-700">
                   <span>{l.code} - {l.name}</span>
-                  <span className="font-mono">${Number(l.amount).toFixed(2)}</span>
+                  <span className="font-mono">{currency} {Number(l.amount).toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 mt-2">
               <span>Total Operating Revenue</span>
-              <span className="font-mono text-emerald-700">${Number(report.revenue.total).toFixed(2)}</span>
+              <span className="font-mono text-emerald-700">{currency} {Number(report.revenue.total).toFixed(2)}</span>
             </div>
           </div>
 
@@ -94,20 +96,20 @@ export default function ProfitAndLossPage() {
               {report.costOfGoodsSold.lines.map((l: StatementSection) => (
                 <div key={l.code} className="flex justify-between py-1 text-slate-700">
                   <span>{l.code} - {l.name}</span>
-                  <span className="font-mono">${Number(l.amount).toFixed(2)}</span>
+                  <span className="font-mono">{currency} {Number(l.amount).toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 mt-2">
               <span>Total Cost of Goods Sold</span>
-              <span className="font-mono text-rose-700">${Number(report.costOfGoodsSold.total).toFixed(2)}</span>
+              <span className="font-mono text-rose-700">{currency} {Number(report.costOfGoodsSold.total).toFixed(2)}</span>
             </div>
           </div>
 
           {/* Gross Profit */}
           <div className="bg-slate-50 p-3 rounded border border-slate-200 flex justify-between font-bold text-sm text-slate-900">
             <span>GROSS PROFIT</span>
-            <span className="font-mono text-indigo-700">${Number(report.grossProfit).toFixed(2)}</span>
+            <span className="font-mono text-indigo-700">{currency} {Number(report.grossProfit).toFixed(2)}</span>
           </div>
 
           {/* Operating Expenses */}
@@ -119,20 +121,20 @@ export default function ProfitAndLossPage() {
               {report.operatingExpenses.lines.map((l: StatementSection) => (
                 <div key={l.code} className="flex justify-between py-1 text-slate-700">
                   <span>{l.code} - {l.name}</span>
-                  <span className="font-mono">${Number(l.amount).toFixed(2)}</span>
+                  <span className="font-mono">{currency} {Number(l.amount).toFixed(2)}</span>
                 </div>
               ))}
             </div>
             <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-2 mt-2">
               <span>Total Operating Expenses</span>
-              <span className="font-mono text-rose-700">${Number(report.operatingExpenses.total).toFixed(2)}</span>
+              <span className="font-mono text-rose-700">{currency} {Number(report.operatingExpenses.total).toFixed(2)}</span>
             </div>
           </div>
 
           {/* Net Income */}
           <div className="bg-indigo-900 text-white p-4 rounded-lg flex justify-between items-center text-sm font-bold shadow-sm">
             <span>NET OPERATING INCOME / PROFIT</span>
-            <span className="font-mono text-lg text-emerald-400">${Number(report.netProfit).toFixed(2)}</span>
+            <span className="font-mono text-lg text-emerald-400">{currency} {Number(report.netProfit).toFixed(2)}</span>
           </div>
         </div>
       ) : null}

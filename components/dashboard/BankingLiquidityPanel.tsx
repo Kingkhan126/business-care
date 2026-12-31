@@ -38,14 +38,14 @@ export function BankingLiquidityPanel({
 
       <div>
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/5 pb-4">
+        <div className="flex flex-wrap gap-2 items-center justify-between border-b border-white/5 pb-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400">
-              <Landmark className="h-5 w-5 drop-shadow-[0_0_6px_rgba(14,165,233,0.5)]" />
+              <Landmark className="h-5 w-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white text-depth">
-                Cash &amp; Banking Command
+                Cash &amp; banking
               </h3>
               <p className="text-xs text-slate-400">
                 Balances by bank account
@@ -66,8 +66,8 @@ export function BankingLiquidityPanel({
           <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
             Balance in {currency}
           </span>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <span className="text-2xl sm:text-3xl font-bold font-mono text-white text-depth">
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-2xl font-semibold font-mono text-white text-depth">
               {currency} {totalBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/20">

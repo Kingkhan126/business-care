@@ -15,7 +15,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        "bg-gradient-to-b from-indigo-500 to-indigo-700 text-white bevel-raised hover:from-indigo-400 hover:to-indigo-600 hover:shadow-glow-indigo active:shadow-glass-inset active:from-indigo-600 active:to-indigo-800",
+        "action-primary",
       secondary:
         "glass-surface text-slate-300 hover:bg-white/10 border border-white/10",
       outline:
@@ -23,7 +23,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ghost:
         "text-slate-400 hover:bg-white/5 hover:text-slate-200",
       danger:
-        "bg-gradient-to-b from-red-500 to-red-700 text-white bevel-raised hover:from-red-400 hover:to-red-600 hover:shadow-[0_0_20px_rgba(239,68,68,0.3)]",
+        "bg-red-700 text-white hover:bg-red-800",
     };
 
     const sizes = {

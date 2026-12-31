@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import React, { useState, useEffect } from 'react';
 import { Scale, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -13,6 +14,7 @@ interface TrialBalanceLine {
 }
 
 export default function TrialBalancePage() {
+  const currency=useWorkspaceCurrency();
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -87,13 +89,13 @@ export default function TrialBalancePage() {
                 <p className="text-xs opacity-90">
                   {report.isBalanced
                     ? 'Total Debits strictly equal Total Credits. Double-entry integrity is verified.'
-                    : `Discrepancy of $${Math.abs(report.totalDebits - report.totalCredits).toFixed(2)} between Debits and Credits.`}
+                    : `Discrepancy of ${currency} ${Math.abs(report.totalDebits - report.totalCredits).toFixed(2)} between Debits and Credits.`}
                 </p>
               </div>
             </div>
             <div className="text-right font-mono text-xs">
-              <div>Debits: <span className="font-bold">${Number(report.totalDebits).toFixed(2)}</span></div>
-              <div>Credits: <span className="font-bold">${Number(report.totalCredits).toFixed(2)}</span></div>
+              <div>Debits: <span className="font-bold">{currency} {Number(report.totalDebits).toFixed(2)}</span></div>
+              <div>Credits: <span className="font-bold">{currency} {Number(report.totalCredits).toFixed(2)}</span></div>
             </div>
           </div>
 
@@ -104,8 +106,8 @@ export default function TrialBalancePage() {
                   <th className="p-3 font-semibold">Account Code</th>
                   <th className="p-3 font-semibold">Account Name</th>
                   <th className="p-3 font-semibold">Type</th>
-                  <th className="p-3 font-semibold text-right">Debit ($)</th>
-                  <th className="p-3 font-semibold text-right">Credit ($)</th>
+                  <th className="p-3 font-semibold text-right">Debit ({currency})</th>
+                  <th className="p-3 font-semibold text-right">Credit ({currency})</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -126,8 +128,8 @@ export default function TrialBalancePage() {
               <tfoot>
                 <tr className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
                   <td colSpan={3} className="p-3">TOTAL</td>
-                  <td className="p-3 text-right font-mono">${Number(report.totalDebits).toFixed(2)}</td>
-                  <td className="p-3 text-right font-mono">${Number(report.totalCredits).toFixed(2)}</td>
+                  <td className="p-3 text-right font-mono">{currency} {Number(report.totalDebits).toFixed(2)}</td>
+                  <td className="p-3 text-right font-mono">{currency} {Number(report.totalCredits).toFixed(2)}</td>
                 </tr>
               </tfoot>
             </table>

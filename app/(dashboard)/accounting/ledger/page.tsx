@@ -1,13 +1,14 @@
 "use client";
 
+import { useWorkspaceCurrency } from "@/components/layout/WorkspaceCurrency";
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, RefreshCw, Filter } from 'lucide-react';
 
 interface LedgerEntry {
   id: string;
   entryDate: string;
-  entryNumber: string;
-  memo: string | null;
+  journalNumber: string;
+  description: string | null;
   debit: number;
   credit: number;
   runningBalance: number;
@@ -15,11 +16,12 @@ interface LedgerEntry {
 
 interface AccountOption {
   id: string;
-  code: string;
-  name: string;
+  accountCode: string;
+  accountName: string;
 }
 
 export default function GeneralLedgerPage() {
+  const currency=useWorkspaceCurrency();
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
   const [refreshKey, setRefreshKey] = useState<number>(0);
@@ -31,9 +33,9 @@ export default function GeneralLedgerPage() {
     fetch('/api/accounting/accounts')
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && data.data.length > 0) {
-          setAccounts(data.data);
-          setSelectedAccountId(data.data[0].id);
+        if (data.success && data.data.items.length > 0) {
+          setAccounts(data.data.items);
+          setSelectedAccountId(data.data.items[0].id);
         }
       });
   }, []);
@@ -48,7 +50,7 @@ export default function GeneralLedgerPage() {
       .then((data) => {
         if (!isMounted) return;
         if (data.success) {
-          setReport(data.data);
+          setReport(Array.isArray(data.data) ? data.data[0] ?? null : data.data);
         } else {
           setError(data.error || 'Failed to load General Ledger');
         }
@@ -92,7 +94,7 @@ export default function GeneralLedgerPage() {
           >
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
-                {acc.code} - {acc.name}
+                {acc.accountCode} - {acc.accountName}
               </option>
             ))}
           </select>
@@ -116,8 +118,7 @@ export default function GeneralLedgerPage() {
               <span className="ml-2 font-semibold text-sm text-slate-900">{report.account.name}</span>
             </div>
             <div className="text-xs text-slate-500 font-mono">
-              Opening Balance: <span className="font-bold text-slate-800">${Number(report.openingBalance).toFixed(2)}</span> |
-              Ending Balance: <span className="font-bold text-indigo-700">${Number(report.endingBalance).toFixed(2)}</span>
+              Ending Balance: <span className="font-bold text-indigo-700">{Number(report.endingBalance).toFixed(2)}</span>
             </div>
           </div>
 
@@ -127,26 +128,26 @@ export default function GeneralLedgerPage() {
                 <th className="p-3 font-semibold">Date</th>
                 <th className="p-3 font-semibold">Entry #</th>
                 <th className="p-3 font-semibold">Memo</th>
-                <th className="p-3 font-semibold text-right">Debit ($)</th>
-                <th className="p-3 font-semibold text-right">Credit ($)</th>
-                <th className="p-3 font-semibold text-right">Running Balance ($)</th>
+                <th className="p-3 font-semibold text-right">Debit ({currency})</th>
+                <th className="p-3 font-semibold text-right">Credit ({currency})</th>
+                <th className="p-3 font-semibold text-right">Running Balance ({currency})</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {report.entries.length === 0 ? (
+              {report.lines.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-6 text-center text-slate-400 italic">
                     No posted ledger entries recorded for this account.
                   </td>
                 </tr>
               ) : (
-                report.entries.map((entry: LedgerEntry) => (
+                report.lines.map((entry: LedgerEntry) => (
                   <tr key={entry.id} className="hover:bg-slate-50">
                     <td className="p-3 font-mono text-slate-600">
                       {new Date(entry.entryDate).toLocaleDateString()}
                     </td>
-                    <td className="p-3 font-mono font-semibold text-slate-800">{entry.entryNumber}</td>
-                    <td className="p-3 text-slate-600">{entry.memo || '-'}</td>
+                    <td className="p-3 font-mono font-semibold text-slate-800">{entry.journalNumber}</td>
+                    <td className="p-3 text-slate-600">{entry.description || '-'}</td>
                     <td className="p-3 text-right font-mono">
                       {Number(entry.debit) > 0 ? Number(entry.debit).toFixed(2) : '-'}
                     </td>
@@ -154,7 +155,7 @@ export default function GeneralLedgerPage() {
                       {Number(entry.credit) > 0 ? Number(entry.credit).toFixed(2) : '-'}
                     </td>
                     <td className="p-3 text-right font-mono font-semibold text-indigo-700">
-                      ${Number(entry.runningBalance).toFixed(2)}
+                      {Number(entry.runningBalance).toFixed(2)}
                     </td>
                   </tr>
                 ))

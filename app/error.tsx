@@ -9,7 +9,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   }, [error]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-6">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--canvas)] p-6">
       <ErrorState
         title="Application Error Occurred"
         description="We encountered an unexpected problem loading this section. You may try again or contact support."

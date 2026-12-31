@@ -5,14 +5,14 @@ import { Plus, BookOpen, Search, Shield, RefreshCw } from 'lucide-react';
 
 interface Account {
   id: string;
-  code: string;
-  name: string;
-  type: string;
+  accountCode: string;
+  accountName: string;
+  accountType: string;
   normalBalance: string;
   isActive: boolean;
   isSystem: boolean;
   parentId: string | null;
-  currentBalance: number;
+
 }
 
 export default function ChartOfAccountsPage() {
@@ -28,7 +28,7 @@ export default function ChartOfAccountsPage() {
       const res = await fetch('/api/accounting/accounts');
       const data = await res.json();
       if (data.success) {
-        setAccounts(data.data);
+        setAccounts(data.data.items);
       } else {
         setError(data.error || 'Failed to load accounts');
       }
@@ -45,12 +45,12 @@ export default function ChartOfAccountsPage() {
 
   const filteredAccounts = accounts.filter(
     (acc) =>
-      acc.code.toLowerCase().includes(search.toLowerCase()) ||
-      acc.name.toLowerCase().includes(search.toLowerCase()) ||
-      acc.type.toLowerCase().includes(search.toLowerCase())
+      acc.accountCode.toLowerCase().includes(search.toLowerCase()) ||
+      acc.accountName.toLowerCase().includes(search.toLowerCase()) ||
+      acc.accountType.toLowerCase().includes(search.toLowerCase())
   );
 
-  const groupByType = (type: string) => filteredAccounts.filter((acc) => acc.type === type);
+  const groupByType = (type: string) => filteredAccounts.filter((acc) => acc.accountType === type);
 
   const types = ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'];
 
@@ -111,9 +111,9 @@ export default function ChartOfAccountsPage() {
                     group.map((acc) => (
                       <div key={acc.id} className="p-3 hover:bg-slate-50/80 flex items-center justify-between text-xs">
                         <div className="flex items-center gap-3">
-                          <span className="font-mono font-semibold text-slate-700 w-16">{acc.code}</span>
+                          <span className="font-mono font-semibold text-slate-700 w-16">{acc.accountCode}</span>
                           <div>
-                            <span className="font-medium text-slate-900">{acc.name}</span>
+                            <span className="font-medium text-slate-900">{acc.accountName}</span>
                             {acc.isSystem && (
                               <span className="ml-2 inline-flex items-center gap-0.5 text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded font-medium">
                                 <Shield className="w-3 h-3" /> System
@@ -124,7 +124,7 @@ export default function ChartOfAccountsPage() {
                         <div className="flex items-center gap-6">
                           <span className="text-[10px] font-mono text-slate-500 uppercase">{acc.normalBalance}</span>
                           <span className="font-mono font-semibold text-slate-900 w-28 text-right">
-                            PKR {Number(acc.currentBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {acc.isActive ? "Active" : "Inactive"}
                           </span>
                         </div>
                       </div>

@@ -46,21 +46,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-6 lg:p-8 font-sans">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)] p-4 sm:p-6 lg:p-8 font-sans">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-xl shadow-md">
-            B
+            AD
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-white">
             Create Business Organization
           </h1>
-          <p className="text-xs text-slate-500 max-w-xs mx-auto">
-            Set up your organization tenant and owner account.
+          <p className="text-xs text-slate-400 max-w-xs mx-auto">
+            Set up your workspace and owner account.
           </p>
         </div>
 
-        <Card className="shadow-lg border-slate-200">
+        <Card className="border-[var(--edge)]">
           <CardHeader>
             <CardTitle>Organization Setup</CardTitle>
             <CardDescription>
@@ -117,9 +117,9 @@ export default function RegisterPage() {
               <Button type="submit" className="w-full" isLoading={isLoading}>
                 Create Organization & Account
               </Button>
-              <p className="text-center text-xs text-slate-500">
+              <p className="text-center text-xs text-slate-400">
                 Already registered?{" "}
-                <Link href="/login" className="font-semibold text-indigo-600 hover:text-indigo-500">
+                <Link href="/login" className="font-semibold text-indigo-300 hover:text-indigo-500">
                   Sign In
                 </Link>
               </p>
